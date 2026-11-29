@@ -44,7 +44,7 @@ function ghiThat(ten, delta) {
     return round2(t.dinh - t.profit);
 }
 
-const LO_CHUYEN = 60;    // lỗ ròng chu kỳ chạm 60k thì sang cược lớn
+const layLoChuyen = () => (setting.get("Sotienchoi") || 10) * 6; // lỗ ròng chu kỳ chạm Sotienchoi * 6 thì sang cược lớn
 const DU_TARGET = 2;      // ròng chu kỳ >= +2K thì đạt target
 const DICH_KHUNG = 1;     // đạt target thì khung dịch 1
 
@@ -68,11 +68,23 @@ function taoBotTiSo(ten, nhan, khungB0, khungA0, cuocNho, cuocLon) {
     let tiSo = 0;
     let khungA = khungA0;
     let khungB = khungB0;
-    let giaiDoan = cuocNho;    // cuocNho hoặc cuocLon
+    let isCuocLon = false;     // false: cược nhỏ (Sotienchoi) | true: cược lớn
     let cycleProfit = 0;       // lãi/lỗ ròng các lệnh thật của chu kỳ
     let benKhoa = null;        // bên bị khoá khi ở cược lớn (chỉ dùng làm fallback khi không có tín hiệu)
     let phiaKhoa = null;       // phía ("A" hay "B") bị khoá khi ở cược lớn
     let demTarget = 0;         // số lần đạt target (cho Bot SW biết mà reset)
+
+    const layCuocNho = () => {
+        if (typeof cuocNho === "function") return cuocNho();
+        if (typeof cuocNho === "number" && cuocNho > 0) return cuocNho;
+        return setting.get("Sotienchoi") || 10;
+    };
+
+    const layCuocLon = () => {
+        if (typeof cuocLon === "function") return cuocLon();
+        if (typeof cuocLon === "number" && cuocLon > 0) return cuocLon;
+        return layCuocNho() * 2;
+    };
 
     const bot = {
         ten,
@@ -99,20 +111,21 @@ function taoBotTiSo(ten, nhan, khungB0, khungA0, cuocNho, cuocLon) {
             if (state.cycleProfit !== undefined) cycleProfit = Number(state.cycleProfit) || 0;
         },
         quyet(dsQuyetTruoc, tinhieu) {
-            if (giaiDoan === cuocLon) {
+            if (isCuocLon) {
                 // Khoá PHÍA, màu tính lại theo tín hiệu: A theo, B ngược
                 const nguoc = tinhieu === "red" ? "blue" : "red";
                 const ben = !tinhieu ? benKhoa : (phiaKhoa === "A" ? tinhieu : nguoc);
-                return { amount: cuocLon, isThat: true, ben, phia: phiaKhoa };
+                return { amount: layCuocLon(), isThat: true, ben, phia: phiaKhoa };
             }
-            if (!tinhieu) return { amount: cuocNho, isThat: false, ben: null, phia: null };
+            const tienNho = layCuocNho();
+            if (!tinhieu) return { amount: tienNho, isThat: false, ben: null, phia: null };
             const nguocTH = tinhieu === "red" ? "blue" : "red";
-            if (tiSo >= khungA) return { amount: cuocNho, isThat: true, ben: tinhieu, phia: "A" };
-            if (tiSo <= khungB) return { amount: cuocNho, isThat: true, ben: nguocTH, phia: "B" };
-            return { amount: cuocNho, isThat: false, ben: null, phia: null };
+            if (tiSo >= khungA) return { amount: tienNho, isThat: true, ben: tinhieu, phia: "A" };
+            if (tiSo <= khungB) return { amount: tienNho, isThat: true, ben: nguocTH, phia: "B" };
+            return { amount: tienNho, isThat: false, ben: null, phia: null };
         },
         ketQua(mau, isThat, ben, delta, amount, tinhieu, phia) {
-            const buoc = giaiDoan === cuocLon ? 2 : 1;
+            const buoc = isCuocLon ? 2 : 1;
             // Thắng/thua của bot (ảo: tính như phía A, theo tín hiệu)
             const thang = isThat ? mau === ben : mau === tinhieu;
             const huongB = isThat && phia === "B";
@@ -128,15 +141,15 @@ function taoBotTiSo(ten, nhan, khungB0, khungA0, cuocNho, cuocLon) {
                 const d = phia === "A" ? DICH_KHUNG : -DICH_KHUNG;
                 khungA += d;
                 khungB += d;
-                giaiDoan = cuocNho;
+                isCuocLon = false;
                 cycleProfit = 0;
                 benKhoa = null;
                 phiaKhoa = null;
                 demTarget++;
                 // Xếp lịch kéo các bot sau, chạy sau khi mọi bot đã cập nhật xong
                 if (bot.onTarget) hangDoiKeo.push(() => bot.onTarget(d));
-            } else if (giaiDoan === cuocNho && cycleProfit <= -LO_CHUYEN) {
-                giaiDoan = cuocLon;
+            } else if (!isCuocLon && cycleProfit <= -layLoChuyen()) {
+                isCuocLon = true;
                 benKhoa = ben;
                 phiaKhoa = phia;
             }
@@ -187,16 +200,19 @@ function taoBotSW(botGoc, ten, nhan) {
 }
 
 // taoBotTiSo(ten, nhan, khungB, khungA, cuocNho, cuocLon)
-const bot1 = taoBotTiSo(TEN_BOT1, "B1", -2, 2, 10, 20);
-const bot2 = taoBotTiSo(TEN_BOT2, "B2", -4, 4, 10, 20);
-const bot3 = taoBotTiSo(TEN_BOT3, "B3", -6, 6, 10, 20);
-const bot4 = taoBotTiSo(TEN_BOT4, "B4", -8, 8, 10, 20);
-const bot5 = taoBotTiSo(TEN_BOT5, "B5", -10, 10, 10, 20);
-const bot6 = taoBotTiSo(TEN_BOT6, "B6", -12, 12, 10, 20);
-const bot7 = taoBotTiSo(TEN_BOT7, "B7", -14, 14, 10, 20);
-const bot8 = taoBotTiSo(TEN_BOT8, "B8", -16, 16, 10, 20);
-const bot9 = taoBotTiSo(TEN_BOT9, "B9", -18, 18, 10, 20);
-const bot10 = taoBotTiSo(TEN_BOT10, "B10", -20, 20, 10, 20);
+const getCuocNho_FC = () => setting.get("Sotienchoi") || 10;
+const getCuocLon_FC = () => getCuocNho_FC() * 2;
+
+const bot1 = taoBotTiSo(TEN_BOT1, "B1", -2, 2, getCuocNho_FC, getCuocLon_FC);
+const bot2 = taoBotTiSo(TEN_BOT2, "B2", -4, 4, getCuocNho_FC, getCuocLon_FC);
+const bot3 = taoBotTiSo(TEN_BOT3, "B3", -6, 6, getCuocNho_FC, getCuocLon_FC);
+const bot4 = taoBotTiSo(TEN_BOT4, "B4", -8, 8, getCuocNho_FC, getCuocLon_FC);
+const bot5 = taoBotTiSo(TEN_BOT5, "B5", -10, 10, getCuocNho_FC, getCuocLon_FC);
+const bot6 = taoBotTiSo(TEN_BOT6, "B6", -12, 12, getCuocNho_FC, getCuocLon_FC);
+const bot7 = taoBotTiSo(TEN_BOT7, "B7", -14, 14, getCuocNho_FC, getCuocLon_FC);
+const bot8 = taoBotTiSo(TEN_BOT8, "B8", -16, 16, getCuocNho_FC, getCuocLon_FC);
+const bot9 = taoBotTiSo(TEN_BOT9, "B9", -18, 18, getCuocNho_FC, getCuocLon_FC);
+const bot10 = taoBotTiSo(TEN_BOT10, "B10", -20, 20, getCuocNho_FC, getCuocLon_FC);
 const botSW = taoBotSW(bot1, TEN_BOT_SW, "SW");
 
 // ─── Liên kết khung ─────────────────────────────────────────────────────────
@@ -232,9 +248,7 @@ function buildStats() {
         solenhWin_Xanh: setting.get("solenhWin_Xanh"),
         solenhthua_Xanh: setting.get("solenhthua_Xanh"),
 
-        thongkesolieuthep: setting.get("thongkesolieuthep"),
-
-        soChuoiDat: setting.get("soChuoiDat"),
+        Sotienchoi: setting.get("Sotienchoi"),
         TonThat_Max: setting.get("TonThat_Max"),
     };
 }
@@ -270,10 +284,7 @@ async function outPhong(page, lyDo, cl = "#d7f706ff") {
     });
     showThongBao(page, `${lyDo}`, 6000, cl);
     await randomSleep(1500, 2000);
-    const tab1 = ToaDoTab.find(t => t.tab === 1);
     await page.mouse.click(TOA_DO_THOAT_PHONG.x, TOA_DO_THOAT_PHONG.y);
-    await randomSleep(70, 150);
-    if (tab1) await page.mouse.click(Math.round(tab1.x), Math.round(tab1.y));
     setting.set("tabHienTai", 1);
     await randomSleep(333, 444);
 

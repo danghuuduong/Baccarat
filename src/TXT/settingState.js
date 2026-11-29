@@ -16,7 +16,7 @@ const PERSIST_KEYS = [
     "solenhthua_Red",
     "solenhWin_Xanh",
     "solenhthua_Xanh",
-    "soChuoiDat",
+    "Sotienchoi",
 ];
 
 let isInternalUpdating = false;

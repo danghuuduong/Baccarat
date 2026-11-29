@@ -32,12 +32,12 @@ async function ExposeFC_Main(page) {
         if (isStart) vongLapChupManHinh(page);
     });
 
-    await page.exposeFunction("FC_CapNhatSoChuoiDat", async (val) => {
-        const num = parseInt(val, 10);
-        if (!isNaN(num) && num >= 0 && num <= 10) {
-            if (setting.get("soChuoiDat") !== num) {
-                setting.set("soChuoiDat", num);
-                console.log(`[Config] Cập nhật soChuoiDat = ${num}`);
+    await page.exposeFunction("FC_CapNhatSotienchoi", async (val) => {
+        const num = parseFloat(val);
+        if (!isNaN(num) && num > 0) {
+            if (setting.get("Sotienchoi") !== num) {
+                setting.set("Sotienchoi", num);
+                console.log(`[Config] Cập nhật Sotienchoi = ${num}`);
             }
         }
     });
@@ -69,13 +69,6 @@ async function ExposeFC_Main(page) {
 
             const patch = {
                 TonThat_Max: 0,
-                // thongkesolieuthep: {
-                //     1: { win: 0, thua: 0 },
-                //     2: { win: 0, thua: 0 },
-                //     3: { win: 0, thua: 0 },
-                //     4: { win: 0, thua: 0 },
-                //     5: { win: 0, thua: 0 },
-                // },
             };
 
             // Gọi CSDL để lấy và fill thông số Lãi, Win, Thua mới nhất của Tool vào UI

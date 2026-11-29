@@ -7,7 +7,7 @@ module.exports = createStore({
     dangChay: false,             // vòng lặp đang chạy
     danhSachTimKiemRa: [],       // phòng đạt của tab đang đứng
     tabHienTai: 1,               // 1 | 2
-    soChuoiDat: 0,               // cháy liên tiếp từ X chu kỳ trở lên thì đạt
+    Sotienchoi: 10,
 
     // ── Trạng thái đặt cược ──────────────────────────────────────────────
     isDatCuocXong: false,        // đã xác nhận đặt cược thành công
@@ -23,15 +23,6 @@ module.exports = createStore({
 
     solenhWin_Xanh: 0,           // số lệnh thắng Tab 2
     solenhthua_Xanh: 0,          // số lệnh thua Tab 2
-
-    // Thống kê theo thép: key là số thép 1..5
-    thongkesolieuthep: {
-        1: { win: 0, thua: 0 },
-        2: { win: 0, thua: 0 },
-        3: { win: 0, thua: 0 },
-        4: { win: 0, thua: 0 },
-        5: { win: 0, thua: 0 },
-    },
 
     bendat: null,                // "red" | "blue" | null – bên vừa đặt cược
 

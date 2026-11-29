@@ -107,7 +107,7 @@ function hideLuoiBi(page) {
 
 /**
  * Hiển thị / cập nhật panel thống kê góc trái dưới.
- * Vốn, $Max, Ngầm là input sửa được (gọi FC_CapNhatVon / FC_CapNhatMax / FC_CapNhatSoChuoiDat bên Node).
+ * Vốn, $Max, Tiền chơi là input sửa được (gọi FC_CapNhatVon / FC_CapNhatMax / FC_CapNhatSotienchoi bên Node).
  * Nút Reset gọi FC_ResetThongKe.
  * @param {import('playwright').Page} page
  * @param {object} stats
@@ -115,6 +115,7 @@ function hideLuoiBi(page) {
 function showStats(page, stats) {
     if (!page) return;
     page.evaluate((s) => {
+        const fmt = (n) => +(+n || 0).toFixed(2);
         // ── Inject CSS 1 lần ──────────────────────────────────────────────
         if (!document.getElementById("ui-stats-style")) {
             const st = document.createElement("style");
@@ -161,6 +162,10 @@ function showStats(page, stats) {
                     outline: none;
                 }
                 #ui-stats input.wide { width: 52px; }
+                #ui-stats input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+                #ui-stats input::-webkit-outer-spin-button,
+                #ui-stats input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
                 #ui-stats input:focus {
                     border-color: #2563eb;
                     box-shadow: 0 0 0 1px #2563eb;
@@ -241,36 +246,37 @@ function showStats(page, stats) {
             statsInfo.id = "ui-stats-info";
             panel.appendChild(statsInfo);
 
-            // Ngầm: sửa được
+            // Tiền chơi: sửa được
             inputRow = document.createElement("div");
             inputRow.id = "ui-stats-input-row";
             inputRow.innerHTML = `
                 <div class="s-row" style="margin-top: 4px; border-top: 1px solid rgba(0,0,0,0.08); padding-top: 3px;">
-                    <span class="s-label">Ngầm:</span>
-                    <input id="input-so-chuoi-dat" type="number" min="0" max="10" value="${s.soChuoiDat ?? 2}" />
+                    <span class="s-label">Tiền chơi:</span>
+                    <input id="input-so-tien-choi" type="number" max="30"  min="1" value="${s.Sotienchoi ?? 10}" />
                 </div>
             `;
             panel.appendChild(inputRow);
 
-            const inputEl = inputRow.querySelector("#input-so-chuoi-dat");
+            const inputEl = inputRow.querySelector("#input-so-tien-choi");
             if (inputEl) {
                 const saveValue = () => {
-                    if (inputEl.value === "" || isNaN(parseInt(inputEl.value, 10))) {
-                        inputEl.value = s.soChuoiDat ?? 2;
+                    const num = parseFloat(inputEl.value);
+                    if (inputEl.value === "" || isNaN(num) || num <= 0 || num > 30) {
+                        inputEl.value = s.Sotienchoi ?? 10;
                     }
-                    if (typeof window.FC_CapNhatSoChuoiDat === "function") {
-                        window.FC_CapNhatSoChuoiDat(inputEl.value);
+                    if (typeof window.FC_CapNhatSotienchoi === "function") {
+                        window.FC_CapNhatSotienchoi(inputEl.value);
                     }
                 };
                 inputEl.addEventListener("change", saveValue);
                 inputEl.addEventListener("keydown", (e) => {
                     if (e.key === "Enter") { saveValue(); inputEl.blur(); }
-                    else if (e.key === "Escape") { inputEl.value = s.soChuoiDat ?? 2; inputEl.blur(); }
+                    else if (e.key === "Escape") { inputEl.value = s.Sotienchoi ?? 10; inputEl.blur(); }
                 });
                 inputEl.addEventListener("blur", () => { saveValue(); });
             }
 
-            // 5 dòng tỉ số dưới cùng
+            // Dòng tỉ số Đỏ/Xanh dưới cùng
             extraInfo = document.createElement("div");
             extraInfo.id = "ui-stats-extra";
             panel.appendChild(extraInfo);
@@ -298,7 +304,7 @@ function showStats(page, stats) {
             };
             capNhatInput("input-von", s.soVonBanDau);
             capNhatInput("input-max", s.SoTienLonNhatTungSoHuu);
-            capNhatInput("input-so-chuoi-dat", s.soChuoiDat);
+            capNhatInput("input-so-tien-choi", s.Sotienchoi);
         }
 
         // Bấm chuột ra ngoài input thì nhả focus (áp dụng cho cả 3 input)
@@ -313,46 +319,21 @@ function showStats(page, stats) {
         }
 
         statsInfo.innerHTML = `
-            <div><span class="s-label">Lãi: </span><span class="${profitClass}">${profitSign}${s.profit}K</span></div>
+            <div><span class="s-label">Lãi: </span><span class="${profitClass}">${profitSign}${fmt(s.profit)}K</span></div>
             <div><span class="s-label">Win: </span><span class="s-win">${s.solenhwin}</span> <span class="s-label">Thua </span><span class="s-lose">${s.solenhthua}</span></div>
         `;
 
         // Tổn (TonThat_Max)
         const tonEl = document.getElementById("ui-ton-that");
-        if (tonEl) tonEl.textContent = s.TonThat_Max || 0;
+        if (tonEl) tonEl.textContent = fmt(s.TonThat_Max);
 
-        // Tỉ số Đỏ/Xanh + thống kê thếp (nút đóng/mở ở góc phải dưới, mặc định đóng)
-        if (window.__uiStatsExtraOpen === undefined) window.__uiStatsExtraOpen = false;
-        const mo = window.__uiStatsExtraOpen;
-
-        const dongThep = [1, 2, 3, 4, 5].map((n) => {
-            const t = (s.thongkesolieuthep || {})[n] || {};
-            return `<div><span class="s-label">thếp: ${n} </span><span class="s-win">${t.win || 0}</span> / <span class="s-lose">${t.thua || 0}</span></div>`;
-        }).join("");
-
+        // Tỉ số Đỏ/Xanh (luôn hiển thị)
         extraInfo.innerHTML = `
             <div style="margin-top:4px;border-top:1px solid rgba(0,0,0,0.08);padding-top:3px">
-                <div id="ui-stats-extra-body" style="display:${mo ? "block" : "none"}">
-                    <div><span class="s-label">Đỏ </span><span class="s-win">${s.solenhwin_Red || 0}</span> / <span class="s-lose">${s.solenhthua_Red || 0}</span></div>
-                    <div><span class="s-label">Xanh </span><span class="s-win">${s.solenhWin_Xanh || 0}</span> / <span class="s-lose">${s.solenhthua_Xanh || 0}</span></div>
-                    ${dongThep}
-                </div>
-                <div style="text-align:right">
-                    <button id="btn-toggle-extra" style="pointer-events:auto;width:auto;margin-top:2px;padding:0 6px;cursor:pointer">${mo ? "Đóng ▲" : "Mở ▼"}</button>
-                </div>
+                <div><span class="s-label">Đỏ </span><span class="s-win">${s.solenhwin_Red || 0}</span> / <span class="s-lose">${s.solenhthua_Red || 0}</span></div>
+                <div><span class="s-label">Xanh </span><span class="s-win">${s.solenhWin_Xanh || 0}</span> / <span class="s-lose">${s.solenhthua_Xanh || 0}</span></div>
             </div>
         `;
-
-        const btnToggle = extraInfo.querySelector("#btn-toggle-extra");
-        if (btnToggle) {
-            btnToggle.addEventListener("click", () => {
-                window.__uiStatsExtraOpen = !window.__uiStatsExtraOpen;
-                const body = document.getElementById("ui-stats-extra-body");
-                if (body) body.style.display = window.__uiStatsExtraOpen ? "block" : "none";
-                btnToggle.textContent = window.__uiStatsExtraOpen ? "Đóng ▲" : "Mở ▼";
-            });
-        }
-
 
     }, stats).catch(() => { });
 }
