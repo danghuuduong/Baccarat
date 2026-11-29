@@ -44,8 +44,7 @@ function ghiThat(ten, delta) {
     return round2(t.dinh - t.profit);
 }
 
-const layLoChuyen = () => (setting.get("Sotienchoi") || 10) * 6; // lỗ ròng chu kỳ chạm Sotienchoi * 6 thì sang cược lớn
-const DU_TARGET = 2;      // ròng chu kỳ >= +2K thì đạt target
+const DU_TARGET = 1;      // ròng chu kỳ >= +2K thì đạt target
 const DICH_KHUNG = 1;     // đạt target thì khung dịch 1
 
 // ─── Hàng đợi kéo khung ─────────────────────────────────────────────────────
@@ -56,34 +55,25 @@ function chayKeoKhung() {
     while (hangDoiKeo.length) hangDoiKeo.shift()();
 }
 
-// ─── Bot tỉ số (bot 1..10 — khác khung + mức cược) ────────────────────────
-//  cuocNho: cược giai đoạn nhỏ (tỉ số ±1) | cuocLon: cược giai đoạn lớn (tỉ số ±2)
+// ─── Bot tỉ số (bot 1..10 — khác khung) ─────────────────────────────────────
+//  cuocNho: mức cược mỗi lệnh (không còn nhân đôi)
 //  onTarget(d): callback khi bot đạt target (d = +1 phía A | -1 phía B) để kéo bot khác theo
 //
 //  Quy tắc tỉ số (theo thắng/thua của bot):
 //    Phía A (đánh THEO tín hiệu):  win -1, thua +1
 //    Phía B (đánh NGƯỢC tín hiệu): win +1, thua -1
 //    Ván ảo: tính như phía A (theo tín hiệu trúng/trật)
-function taoBotTiSo(ten, nhan, khungB0, khungA0, cuocNho, cuocLon) {
+function taoBotTiSo(ten, nhan, khungB0, khungA0, cuocNho) {
     let tiSo = 0;
     let khungA = khungA0;
     let khungB = khungB0;
-    let isCuocLon = false;     // false: cược nhỏ (Sotienchoi) | true: cược lớn
-    let cycleProfit = 0;       // lãi/lỗ ròng các lệnh thật của chu kỳ
-    let benKhoa = null;        // bên bị khoá khi ở cược lớn (chỉ dùng làm fallback khi không có tín hiệu)
-    let phiaKhoa = null;       // phía ("A" hay "B") bị khoá khi ở cược lớn
+    let cycleProfit = 0;       // lãi/lỗ ròng các lệnh thật của chu kỳ (KHÔNG tính phí)
     let demTarget = 0;         // số lần đạt target (cho Bot SW biết mà reset)
 
     const layCuocNho = () => {
         if (typeof cuocNho === "function") return cuocNho();
         if (typeof cuocNho === "number" && cuocNho > 0) return cuocNho;
         return setting.get("Sotienchoi") || 10;
-    };
-
-    const layCuocLon = () => {
-        if (typeof cuocLon === "function") return cuocLon();
-        if (typeof cuocLon === "number" && cuocLon > 0) return cuocLon;
-        return layCuocNho() * 2;
     };
 
     const bot = {
@@ -111,66 +101,59 @@ function taoBotTiSo(ten, nhan, khungB0, khungA0, cuocNho, cuocLon) {
             if (state.cycleProfit !== undefined) cycleProfit = Number(state.cycleProfit) || 0;
         },
         quyet(dsQuyetTruoc, tinhieu) {
-            if (isCuocLon) {
-                // Khoá PHÍA, màu tính lại theo tín hiệu: A theo, B ngược
-                const nguoc = tinhieu === "red" ? "blue" : "red";
-                const ben = !tinhieu ? benKhoa : (phiaKhoa === "A" ? tinhieu : nguoc);
-                return { amount: layCuocLon(), isThat: true, ben, phia: phiaKhoa };
-            }
-            const tienNho = layCuocNho();
-            if (!tinhieu) return { amount: tienNho, isThat: false, ben: null, phia: null };
+            const tien = layCuocNho();
+            if (!tinhieu) return { amount: tien, isThat: false, ben: null, phia: null };
             const nguocTH = tinhieu === "red" ? "blue" : "red";
-            if (tiSo >= khungA) return { amount: tienNho, isThat: true, ben: tinhieu, phia: "A" };
-            if (tiSo <= khungB) return { amount: tienNho, isThat: true, ben: nguocTH, phia: "B" };
-            return { amount: tienNho, isThat: false, ben: null, phia: null };
+            if (tiSo >= khungA) return { amount: tien, isThat: true, ben: tinhieu, phia: "A" };
+            if (tiSo <= khungB) return { amount: tien, isThat: true, ben: nguocTH, phia: "B" };
+            return { amount: tien, isThat: false, ben: null, phia: null };
         },
         ketQua(mau, isThat, ben, delta, amount, tinhieu, phia) {
-            const buoc = isCuocLon ? 2 : 1;
             // Thắng/thua của bot (ảo: tính như phía A, theo tín hiệu)
             const thang = isThat ? mau === ben : mau === tinhieu;
             const huongB = isThat && phia === "B";
-            // A: win -, thua + | B: win +, thua -
-            tiSo += (thang !== huongB) ? -buoc : buoc;
+            // A: win -1, thua +1 | B: win +1, thua -1
+            tiSo += (thang !== huongB) ? -1 : 1;
 
             if (!isThat) return;
 
-            cycleProfit = round2(cycleProfit + delta);
+            // Lãi chu kỳ tính KHÔNG phí: thắng +amount, thua -amount
+            cycleProfit = round2(cycleProfit + (thang ? amount : -amount));
 
             if (cycleProfit >= DU_TARGET) {
                 // Đạt target: phía A dịch +DICH_KHUNG, phía B dịch -DICH_KHUNG
                 const d = phia === "A" ? DICH_KHUNG : -DICH_KHUNG;
                 khungA += d;
                 khungB += d;
-                isCuocLon = false;
                 cycleProfit = 0;
-                benKhoa = null;
-                phiaKhoa = null;
                 demTarget++;
                 // Xếp lịch kéo các bot sau, chạy sau khi mọi bot đã cập nhật xong
                 if (bot.onTarget) hangDoiKeo.push(() => bot.onTarget(d));
-            } else if (!isCuocLon && cycleProfit <= -layLoChuyen()) {
-                isCuocLon = true;
-                benKhoa = ben;
-                phiaKhoa = phia;
             }
         },
     };
     return bot;
 }
 
-// ─── Bot SW: chạy song song bot gốc, cùng bên, cược 2K × n (trần 50K) ──────
-const BOT_SW_CUOC_GOC = 2;
+// ─── Bot SW: đi theo bot gốc, chỉ vào khi nợ phí >= 5K, nghỉ khi nợ <= 0 ────
+const BOT_SW_CUOC_GOC = 1;
 const BOT_SW_TRAN = 50;
+const NGUONG_VAO_SW = 3;   // nợ phí >= 5K thì SW mới vào
+
+// Nợ phí: cộng phí đỏ của bot 1..10; SW lãi ròng (sau phí) thì trừ, SW lỗ thì cộng. Lưu local, Reload là về 0.
+let noPhi = 0;
 
 function taoBotSW(botGoc, ten, nhan) {
     let n = 1;
+    let dangVao = false;
     let demTargetDaThay = botGoc.demTarget;
 
     return {
         ten,
         nhan,
-        // Getter để đọc bộ đếm n từ bên ngoài (dùng để sync và khôi phục)
+        // Getter để đọc từ bên ngoài (dùng để sync và hiển thị)
         get n() { return n; },
+        get noPhi() { return noPhi; },
         // Setter để khôi phục bộ đếm n từ API (Mongo lưu là botN)
         restore(state) {
             if (state == null) return;
@@ -178,16 +161,28 @@ function taoBotSW(botGoc, ten, nhan) {
             if (v !== undefined) n = Math.max(1, Number(v) || 1);
         },
         quyet(dsQuyetTruoc) {
-            // Bot gốc vừa đạt target -> reset
+            // Bot gốc vừa đạt target -> nợ về 0, n về 1, SW nghỉ
             if (botGoc.demTarget !== demTargetDaThay) {
                 demTargetDaThay = botGoc.demTarget;
+                noPhi = 0;
                 n = 1;
+                dangVao = false;
             }
             const q1 = dsQuyetTruoc.find((q) => q.bot === botGoc);
-            // Bot gốc không đánh thật -> Bot SW dừng, reset
+            // Bot gốc không đánh thật -> SW đứng chờ, n về 1, nợ giữ nguyên
             if (!q1 || !q1.isThat) {
                 n = 1;
                 return { amount: BOT_SW_CUOC_GOC, isThat: false, ben: null };
+            }
+            // Chưa vào: phải nợ >= 5K mới vào
+            if (!dangVao) {
+                if (noPhi >= NGUONG_VAO_SW) {
+                    dangVao = true;
+                    n = 1;
+                } else {
+                    n = 1;
+                    return { amount: BOT_SW_CUOC_GOC, isThat: false, ben: null };
+                }
             }
             return { amount: Math.min(BOT_SW_CUOC_GOC * n, BOT_SW_TRAN), isThat: true, ben: q1.ben };
         },
@@ -195,30 +190,35 @@ function taoBotSW(botGoc, ten, nhan) {
             if (!isThat) return;
             const thang = mau === ben;
             n = thang ? Math.max(1, n - 1) : n + 1;
+            // Trả hết nợ -> nghỉ, n về 1
+            if (noPhi <= 0) {
+                noPhi = 0;
+                n = 1;
+                dangVao = false;
+            }
         },
     };
 }
 
-// taoBotTiSo(ten, nhan, khungB, khungA, cuocNho, cuocLon)
+// taoBotTiSo(ten, nhan, khungB, khungA, cuocNho)
 const getCuocNho_FC = () => setting.get("Sotienchoi") || 10;
-const getCuocLon_FC = () => getCuocNho_FC() * 2;
 
-const bot1 = taoBotTiSo(TEN_BOT1, "B1", -2, 2, getCuocNho_FC, getCuocLon_FC);
-const bot2 = taoBotTiSo(TEN_BOT2, "B2", -4, 4, getCuocNho_FC, getCuocLon_FC);
-const bot3 = taoBotTiSo(TEN_BOT3, "B3", -6, 6, getCuocNho_FC, getCuocLon_FC);
-const bot4 = taoBotTiSo(TEN_BOT4, "B4", -8, 8, getCuocNho_FC, getCuocLon_FC);
-const bot5 = taoBotTiSo(TEN_BOT5, "B5", -10, 10, getCuocNho_FC, getCuocLon_FC);
-const bot6 = taoBotTiSo(TEN_BOT6, "B6", -12, 12, getCuocNho_FC, getCuocLon_FC);
-const bot7 = taoBotTiSo(TEN_BOT7, "B7", -14, 14, getCuocNho_FC, getCuocLon_FC);
-const bot8 = taoBotTiSo(TEN_BOT8, "B8", -16, 16, getCuocNho_FC, getCuocLon_FC);
-const bot9 = taoBotTiSo(TEN_BOT9, "B9", -18, 18, getCuocNho_FC, getCuocLon_FC);
-const bot10 = taoBotTiSo(TEN_BOT10, "B10", -20, 20, getCuocNho_FC, getCuocLon_FC);
+const bot1 = taoBotTiSo(TEN_BOT1, "B1", -3, 3, getCuocNho_FC);
+const bot2 = taoBotTiSo(TEN_BOT2, "B2", -4, 4, getCuocNho_FC / 2);
+const bot3 = taoBotTiSo(TEN_BOT3, "B3", -5, 5, getCuocNho_FC / 2);
+const bot4 = taoBotTiSo(TEN_BOT4, "B4", -6, 6, getCuocNho_FC / 2);
+const bot5 = taoBotTiSo(TEN_BOT5, "B5", -7, 7, getCuocNho_FC / 2);
+const bot6 = taoBotTiSo(TEN_BOT6, "B6", -8, 8, getCuocNho_FC / 2);
+const bot7 = taoBotTiSo(TEN_BOT7, "B7", -9, 9, getCuocNho_FC / 2);
+const bot8 = taoBotTiSo(TEN_BOT8, "B8", -10, 10, getCuocNho_FC / 2);
+const bot9 = taoBotTiSo(TEN_BOT9, "B9", -11, 11, getCuocNho_FC / 2);
+const bot10 = taoBotTiSo(TEN_BOT10, "B10", -12, 12, getCuocNho_FC / 2);
 const botSW = taoBotSW(bot1, TEN_BOT_SW, "SW");
 
 // ─── Liên kết khung ─────────────────────────────────────────────────────────
 // Thứ tự bot tỉ số; khung mỗi bot cách bot liền kề BUOC_KHUNG
 const BOT_TISO = [bot1, bot2, bot3, bot4, bot5, bot6, bot7, bot8, bot9, bot10];
-const BUOC_KHUNG = 2;
+const BUOC_KHUNG = 1;
 
 // Bot thứ i đạt target -> kéo cả khung + tiSo của các bot sau (off tính so với bot i)
 //   B1 -> kéo 2..10 | B2 -> kéo 3..10 | ... | B9 -> kéo 10 | B10 -> chỉ tự reset
@@ -494,7 +494,7 @@ async function vongLapDatCuoc(page, roomType) {
             const b = q.bot;
             const action = q.isThat ? `${q.amount}K ${tenBenViet(q.ben)}` : "ảo";
             if (typeof b.n === "number") {
-                return `${b.nhan}[x${b.n}]: ${action}`;
+                return `${b.nhan}[x${b.n} | nợ ${b.noPhi}]: ${action}`;
             }
             return `${b.nhan}[${b.tiSo} / ${b.khungB},${b.khungA}]: ${action}`;
         };
@@ -564,6 +564,9 @@ async function vongLapDatCuoc(page, roomType) {
 
             const ketQuaVanLoi = [];
             for (const q of botThat) {
+                // SW thua -> cộng vào nợ phí
+                if (q.bot === botSW) noPhi = round2(noPhi + q.amount);
+
                 // Coi như thua: truyền màu ngược bên cược để bot cập nhật tiSo/cycleProfit
                 const mauThua = q.ben === "red" ? "blue" : "red";
                 q.bot.ketQua(mauThua, true, q.ben, -q.amount, q.amount, tinHieu.tinhieu, q.phia);
@@ -638,6 +641,12 @@ async function vongLapDatCuoc(page, roomType) {
             // Đỏ thắng chịu phí 5%, xanh ăn đủ
             const phi = thang && q.ben === "red" ? round2(q.amount * 0.05) : 0;
             const delta = !q.isThat ? 0 : (thang ? round2(q.amount - phi) : -q.amount);
+
+            // Nợ phí: bot 1..10 thắng đỏ thì cộng phí; SW thì cộng/trừ theo lãi ròng (sau phí)
+            if (q.isThat) {
+                if (q.bot === botSW) noPhi = round2(noPhi - delta);
+                else noPhi = round2(noPhi + phi);
+            }
 
             // Tỉ số tính theo thắng/thua của bot (ảo cũng tính). Bot đạt target chỉ xếp lịch kéo, chưa kéo ngay.
             q.bot.ketQua(ketQuaMau, q.isThat, q.ben, delta, q.amount, tinHieu.tinhieu, q.phia);
