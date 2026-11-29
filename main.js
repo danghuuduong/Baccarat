@@ -34,8 +34,7 @@ const KEY_STATS = [
     "solenhthua_Red",
     "solenhWin_Xanh",
     "solenhthua_Xanh",
-    "thongkesolieuthep",
-    "soChuoiDat",
+    "Sotienchoi",
     "TonThat_Max",
 ];
 
