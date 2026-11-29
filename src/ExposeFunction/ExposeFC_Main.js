@@ -4,7 +4,7 @@ const setting = require("../State/setting");
 const { updateBatDau } = require("../UI/UI_Btn_BatDau");
 const { vongLapChupManHinh } = require("../Util/VongLapChupManHinh");
 const { saveSettingTXT } = require("../TXT/settingState");
-const { getToolStats } = require("../Util/mongoDB");
+const { getDB } = require("../Util/mongoDB");
 const { restoreBotState } = require("../Util/xulyVoPhong_Util");
 
 /**
@@ -65,20 +65,29 @@ async function ExposeFC_Main(page) {
         try {
             const currentAccount = setting.get("currentAccount");
             const taiKhoan = currentAccount?.taiKhoan;
-            const toolName = setting.get("currentToolName") || process.env.TOOL_NAME || "01";
 
             const patch = {
                 TonThat_Max: 0,
             };
 
-            // Gọi CSDL để lấy và fill thông số Lãi, Win, Thua mới nhất của Tool vào UI
+            // Gọi CSDL để lấy và fill thông số Lãi, Win, Thua mới nhất của toàn bộ tài khoản vào UI
             if (taiKhoan) {
-                const tool = await getToolStats(taiKhoan, toolName);
-                if (tool) {
-                    patch.profit = Number(tool.profit) || 0;
-                    patch.solenhwin = Number(tool.win) || 0;
-                    patch.solenhthua = Number(tool.Thua) || 0;
-                    // console.log(`[Sync] Đã lấy dữ liệu từ MongoDB cho Tool [${toolName}]: Profit=${patch.profit}K, Win=${patch.solenhwin}, Thua=${patch.solenhthua}`);
+                const db = await getDB();
+                if (db) {
+                    const acc = await db.collection("accounts").findOne({ taiKhoan });
+                    if (acc && Array.isArray(acc.tools)) {
+                        let tongProfit = 0;
+                        let tongWin = 0;
+                        let tongThua = 0;
+                        for (const t of acc.tools) {
+                            tongProfit = Math.round((tongProfit + (Number(t.profit) || 0)) * 100) / 100;
+                            tongWin += Number(t.win) || 0;
+                            tongThua += Number(t.Thua) || 0;
+                        }
+                        patch.profit = tongProfit;
+                        patch.solenhwin = tongWin;
+                        patch.solenhthua = tongThua;
+                    }
                 }
 
                 // Khôi phục trạng thái nội tại tất cả bot (tiSo, khungB, khungA, botN)

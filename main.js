@@ -211,17 +211,19 @@ async function ganUI(page) {
             return result;
         }
 
-        const toolName = process.env.TOOL_NAME || "01";
-
-        // Lấy thông số của tool tương ứng từ BE / CSDL
-        const tool = (result.account.tools || []).find((t) => String(t.toolName) === String(toolName));
-        const profit = tool ? (Number(tool.profit) || 0) : 0;
-        const solenhwin = tool ? (Number(tool.win) || 0) : 0;
-        const solenhthua = tool ? (Number(tool.Thua) || 0) : 0;
-
+        // Tính tổng Lãi, Win, Thua của tất cả các bot trong tài khoản
+        const tools = Array.isArray(result.account.tools) ? result.account.tools : [];
+        let profit = 0;
+        let solenhwin = 0;
+        let solenhthua = 0;
+        for (const t of tools) {
+            profit = Math.round((profit + (Number(t.profit) || 0)) * 100) / 100;
+            solenhwin += Number(t.win) || 0;
+            solenhthua += Number(t.Thua) || 0;
+        }
         // Lưu thông tin account & tool vào setting
         setting.set("currentAccount", result.account);
-        setting.set("currentToolName", toolName);
+        setting.set("currentToolName", taiKhoan);
 
         // Khôi phục trạng thái nội tại tất cả bot (tiSo, khungB, khungA, botN) từ MongoDB khi khởi động/đăng nhập
         await restoreBotState(taiKhoan);
