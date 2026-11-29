@@ -129,7 +129,6 @@ async function UI_Login(page, defaultValues = {}) {
     }, {
         cssText: css,
         defaultTaiKhoan: defaultValues.taiKhoan || "",
-        defaultToolName: process.env.TOOL_NAME || ""
     }).catch(() => { });
 }
 

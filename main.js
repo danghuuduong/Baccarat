@@ -201,7 +201,7 @@ async function ganUI(page) {
                 if (box) { ox = box.x; oy = box.y; }
             } catch (_) { }
         }
-        console.log(`x=${x + ox}, y=${y + oy}`);
+
     });
 
     // Đăng ký hàm đăng nhập FC_Login
@@ -210,6 +210,7 @@ async function ganUI(page) {
         if (!result.success) {
             return result;
         }
+
 
         // Tính tổng Lãi, Win, Thua của tất cả các bot trong tài khoản
         const tools = Array.isArray(result.account.tools) ? result.account.tools : [];

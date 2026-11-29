@@ -73,6 +73,7 @@ async function syncTrangThaiBot(toolNameTruyenVao, extra = {}) {
 
 async function syncKetQuaBatch(items, vanId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`) {
     const currentAccount = setting.get("currentAccount");
+    
     if (!currentAccount || !currentAccount.taiKhoan) return false;
     if (!items || items.length === 0) return true;
 
