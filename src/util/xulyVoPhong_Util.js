@@ -30,7 +30,7 @@ const TEN_BOT7 = "Bot 7";
 const TEN_BOT8 = "Bot 8";
 const TEN_BOT9 = "Bot 9";
 const TEN_BOT10 = "Bot 10";
-const TEN_BOT_SW = "Bot SW";
+const TEN_BOT_SW = "Kiếm phí SW";
 
 
 // Thống kê lãi/lỗ THẬT riêng từng bot (để tính tut = đỉnh - hiện tại)
