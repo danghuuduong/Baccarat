@@ -203,16 +203,16 @@ function taoBotSW(botGoc, ten, nhan) {
 // taoBotTiSo(ten, nhan, khungB, khungA, cuocNho)
 const getCuocNho_FC = () => setting.get("Sotienchoi") || 10;
 
-const bot1 = taoBotTiSo(TEN_BOT1, "B1", -3, 3, getCuocNho_FC);
-const bot2 = taoBotTiSo(TEN_BOT2, "B2", -4, 4, getCuocNho_FC / 2);
-const bot3 = taoBotTiSo(TEN_BOT3, "B3", -5, 5, getCuocNho_FC / 2);
-const bot4 = taoBotTiSo(TEN_BOT4, "B4", -6, 6, getCuocNho_FC / 2);
-const bot5 = taoBotTiSo(TEN_BOT5, "B5", -7, 7, getCuocNho_FC / 2);
-const bot6 = taoBotTiSo(TEN_BOT6, "B6", -8, 8, getCuocNho_FC / 2);
-const bot7 = taoBotTiSo(TEN_BOT7, "B7", -9, 9, getCuocNho_FC / 2);
-const bot8 = taoBotTiSo(TEN_BOT8, "B8", -10, 10, getCuocNho_FC / 2);
-const bot9 = taoBotTiSo(TEN_BOT9, "B9", -11, 11, getCuocNho_FC / 2);
-const bot10 = taoBotTiSo(TEN_BOT10, "B10", -12, 12, getCuocNho_FC / 2);
+const bot1 = taoBotTiSo(TEN_BOT1, "B1", -5, 5, getCuocNho_FC());
+const bot2 = taoBotTiSo(TEN_BOT2, "B2", -6, 6, () => getCuocNho_FC() / 2);
+const bot3 = taoBotTiSo(TEN_BOT3, "B3", -7, 7, () => getCuocNho_FC() / 2);
+const bot4 = taoBotTiSo(TEN_BOT4, "B4", -8, 8, () => getCuocNho_FC() / 2);
+const bot5 = taoBotTiSo(TEN_BOT5, "B5", -9, 9, () => getCuocNho_FC() / 2);
+const bot6 = taoBotTiSo(TEN_BOT6, "B6", -10, 10, () => getCuocNho_FC() / 2);
+const bot7 = taoBotTiSo(TEN_BOT7, "B7", -11, 11, () => getCuocNho_FC() / 2);
+const bot8 = taoBotTiSo(TEN_BOT8, "B8", -12, 12, () => getCuocNho_FC() / 2);
+const bot9 = taoBotTiSo(TEN_BOT9, "B9", -13, 13, () => getCuocNho_FC() / 2);
+const bot10 = taoBotTiSo(TEN_BOT10, "B10", -14, 14, () => getCuocNho_FC() / 2);
 const botSW = taoBotSW(bot1, TEN_BOT_SW, "SW");
 
 // ─── Liên kết khung ─────────────────────────────────────────────────────────
@@ -393,9 +393,9 @@ async function vongLapDatCuoc(page, roomType) {
     const CHIP_THU_TU = [
         ["chip100", 100],
         ["chip50", 50],
-        ["chip20", 20],
+        ["chip25", 25],
         ["chip10", 10],
-        ["chip3", 3],
+        ["chip5", 5],
         ["chip1", 1],
     ];
 
@@ -405,10 +405,12 @@ async function vongLapDatCuoc(page, roomType) {
         for (const [ten, gia] of CHIP_THU_TU) {
             while (con >= gia) {
                 if (isDung()) return;
-                // await click(coords[ten]); đang test xem hiểu quả không , nên comment 
+                await click(coords[ten]);
+                //  đang test xem hiểu quả không , nên comment 
                 await randomSleep(222, 333);
                 if (isDung()) return;
-                // await click(coordBen); đang test xem hiểu quả không , nên comment 
+                await click(coordBen);
+                //  đang test xem hiểu quả không , nên comment 
                 await randomSleep(222, 333);
                 con -= gia;
             }

@@ -72,27 +72,24 @@ const typeStatusBatDauToaDo = {
 };
 const TaoDoChip_Room = {
     [typeRoom.room_a]: {
-        chip1: { x: 0, y: 0 },   // TODO: sửa toạ độ
-        chip3: { x: 0, y: 0 },   // TODO: sửa toạ độ
-        chip10: { x: 492, y: 686 },
-        chip20: { x: 541, y: 686 },
-        chip50: { x: 586, y: 686 },
-        chip100: { x: 634, y: 686 },
-        chip500: { x: 677, y: 686 },
-        chip1000: { x: 716, y: 686 },
+
+        chip1: { x: 492, y: 686 },
+        chip5: { x: 541, y: 686 },
+        chip10: { x: 586, y: 686 },
+        chip25: { x: 634, y: 686 },
+        chip50: { x: 677, y: 686 },
+        chip100: { x: 716, y: 686 },
         datCuoc_Blue: { x: 590, y: 619 },
         datCuoc_Red: { x: 809, y: 618 },
         buttonXacNhan: { x: 900, y: 686 }
     },
     [typeRoom.room_b]: {
-        chip1: { x: 0, y: 0 },   // TODO: sửa toạ độ
-        chip3: { x: 0, y: 0 },   // TODO: sửa toạ độ
-        chip10: { x: 933, y: 560 },
-        chip20: { x: 988, y: 560 },
-        chip50: { x: 1043, y: 560 },
-        chip100: { x: 1094, y: 560 },
-        chip500: { x: 1147, y: 560 },
-        chip1000: { x: 1200, y: 560 },
+        chip1: { x: 933, y: 560 },
+        chip5: { x: 988, y: 560 },
+        chip10: { x: 1043, y: 560 },
+        chip25: { x: 1094, y: 560 },
+        chip50: { x: 1147, y: 560 },
+        chip100: { x: 1200, y: 560 },
         datCuoc_Blue: { x: 459, y: 470 },
         datCuoc_Red: { x: 983, y: 470 },
         buttonXacNhan: { x: 786, y: 567 }
