@@ -33,11 +33,11 @@ const DANH_SACH_BOT = [
     { ten: "4-X", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: true },
     // bot 4
     { ten: "Ngược", datThat: true, capsonhan: false, ao: false, thuan: false },
-    { ten: "0-X-Ngược", capsonhan: true, ao: false, thuan: false },            // bot 2 
-    { ten: "1-X-Ngược", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: false },           // bot 5
-    { ten: "2-X-Ngược", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: false },           // bot 6
-    { ten: "3-X-Ngược", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: false },           // bot 6
-    { ten: "4-X-Ngược", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: false },           // bot 6
+    { ten: "0-x", capsonhan: true, ao: false, thuan: false },            // bot 2 
+    { ten: "1-x", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: false },           // bot 5
+    { ten: "2-x", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: false },           // bot 6
+    { ten: "3-x", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: false },           // bot 6
+    { ten: "4-x", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: false },           // bot 6
 ];
 
 const bots = DANH_SACH_BOT.map((cfg) => new Bot(cfg));
