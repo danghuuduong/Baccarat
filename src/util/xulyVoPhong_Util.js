@@ -25,19 +25,19 @@ const round2 = (n) => Math.round(n * 100) / 100;
 //  Chỉ kết quả THẬT mới gửi server (ảo chỉ tính nội bộ).
 // ═══════════════════════════════════════════════════════════════════════════
 const DANH_SACH_BOT = [
-    { ten: "BOT-Thep3-Thuan", datThat: true, capsonhan: false, ao: false, thuan: true },                   // bot 1
-    { ten: "BOT1", capsonhan: true, ao: false, thuan: true },            // bot 2
-    { ten: "BOT2", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: true },            // bot 3
-    { ten: "BOT3", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: true },            // bot 4
-    { ten: "BOT4", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: true },            // bot 4
-    { ten: "BOT5", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: true },
+    { ten: "Thuận", datThat: true, capsonhan: false, ao: false, thuan: true },                   // bot 1
+    { ten: "0-X", capsonhan: true, ao: false, thuan: true },            // bot 2
+    { ten: "1-X", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: true },            // bot 3
+    { ten: "2-X", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: true },            // bot 4
+    { ten: "3-X", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: true },            // bot 4
+    { ten: "4-X", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: true },
     // bot 4
-    { ten: "BOT-Thep3-Nguoc", datThat: true, capsonhan: false, ao: false, thuan: false },
-    { ten: "1Nguoc", capsonhan: true, ao: false, thuan: false },            // bot 2 
-    { ten: "2Nguoc", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: false },           // bot 5
-    { ten: "3Nguoc", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: false },           // bot 6
-    { ten: "4Nguoc", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: false },           // bot 6
-    { ten: "5Nguoc", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: false },           // bot 6
+    { ten: "Ngược", datThat: true, capsonhan: false, ao: false, thuan: false },
+    { ten: "0-X-Ngược", capsonhan: true, ao: false, thuan: false },            // bot 2 
+    { ten: "1-X-Ngược", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: false },           // bot 5
+    { ten: "2-X-Ngược", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: false },           // bot 6
+    { ten: "3-X-Ngược", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: false },           // bot 6
+    { ten: "4-X-Ngược", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: false },           // bot 6
 ];
 
 const bots = DANH_SACH_BOT.map((cfg) => new Bot(cfg));
@@ -343,9 +343,12 @@ async function vongLapDatCuoc(page, roomType) {
             return `${ten}: Tổng ${tong}K${ds ? " | " + ds : ""}`;
         };
         const nenThongBao = benRong === "B" ? "#fb2424ff" : benRong === "P" ? "#247afbff" : "#d7f706ff";
+
+        showThongBao(page, dongBen("XANH", "P", tongXanh), 999999, nenThongBao);
+        showThongBao(page, dongBen("ĐỎ", "B", tongDo), 999999, nenThongBao);
         showThongBao(
             page,
-            `${dongBen("ĐỎ", "B", tongDo)}\n${dongBen("XANH", "P", tongXanh)}\n=> ${benRong ? `Đặt chip ${benRong === "B" ? "ĐỎ" : "XANH"} ${tienChip}K` : "Bằng nhau - không đặt chip"}`,
+            `=> ${benRong ? `Đặt chip ${benRong === "B" ? "ĐỎ" : "XANH"} ${tienChip}K` : "Bằng nhau - không đặt chip"}`,
             999999,
             nenThongBao
         );
