@@ -338,14 +338,14 @@ async function vongLapDatCuoc(page, roomType) {
         const dongBen = (ten, ben, tong) => {
             const ds = thatList
                 .filter((x) => x.lenh.ben === ben)
-                .map((x) => `${x.bot.cfg.ten}-${x.lenh.amount}K`)
-                .join(", ");
-            return `${ten}: Tổng ${tong}K${ds ? " | " + ds : ""}`;
+                .map((x) => `${x.bot.cfg.ten} ${x.lenh.amount}K`)
+                .join("| ");
+            return `${ten}: ${tong}K${ds ? " => " + ds : ""}`;
         };
         const nenThongBao = benRong === "B" ? "#fb2424ff" : benRong === "P" ? "#247afbff" : "#d7f706ff";
 
-        showThongBao(page, dongBen("XANH", "P", tongXanh), 999999, nenThongBao);
-        showThongBao(page, dongBen("ĐỎ", "B", tongDo), 999999, nenThongBao);
+        showThongBao(page, dongBen("XANH", "P", tongXanh), 7000, "#247afbff");
+        showThongBao(page, dongBen(" ĐỎ ", "B", tongDo), 7000, "#fb2424ff");
         showThongBao(
             page,
             `=> ${benRong ? `Đặt chip ${benRong === "B" ? "ĐỎ" : "XANH"} ${tienChip}K` : "Bằng nhau - không đặt chip"}`,
@@ -406,7 +406,7 @@ async function vongLapDatCuoc(page, roomType) {
         for (const { bot, lenh } of dsLenh) {
             const r = bot.xuLy(lenh, ketQua);
             if (lenh.laThat) items.push(toItem(bot, r));
-            console.log(bot.tomTat(), r.laThat ? (r.thang ? "WIN" : "LOSE") : (r.thang ? "ảo win" : "ảo lose"));
+            // console.log(bot.tomTat(), r.laThat ? (r.thang ? "WIN" : "LOSE") : (r.thang ? "ảo win" : "ảo lose"));
         }
         syncKetQuaBatch(items).catch(() => { });
 
@@ -465,7 +465,7 @@ async function restoreBotState(taiKhoan) {
                 bot.that.thepIdx = tool.thep;
             }
         } catch (e) {
-            console.error(`[BotRestore] Lỗi khi khôi phục ${bot.cfg.ten}:`, e.message);
+            // console.error(`[BotRestore] Lỗi khi khôi phục ${bot.cfg.ten}:`, e.message);
         }
     }
 }
