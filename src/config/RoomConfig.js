@@ -99,7 +99,7 @@ const TaoDoChip_Room = {
 // ── Toạ độ click nút thoát phòng ─────────────────────────────────────────────
 const TOA_DO_THOAT_PHONG = { x: 1250, y: 32 };
 // ------------------------------------------ xử lý thếp -------------------------------------
-const SoTienThep = [30, 70, 150, 310, 600];
+const SoTienThep = [10, 25, 50];
 
 
 module.exports = {

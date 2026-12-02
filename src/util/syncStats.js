@@ -1,7 +1,8 @@
 "use strict";
 
 const setting = require("../State/setting");
-const { pushToolStats, pushBotState } = require("./mongoDB");
+const { pushToolStats, pushBotState, pushVanStats } = require("./mongoDB");
+const { sleep } = require("./Sleep_Util");
 
 /**
  * Gửi kết quả ván cược lên MongoDB của account đang đăng nhập
@@ -70,4 +71,27 @@ async function syncTrangThaiBot(toolNameTruyenVao, extra = {}) {
     }
 }
 
-module.exports = { syncKetQua, syncTrangThaiBot };
+async function syncKetQuaBatch(items, vanId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, timeoutMs = 10000) {
+    const currentAccount = setting.get("currentAccount");
+    if (!currentAccount || !currentAccount.taiKhoan) return false;
+    if (!items || items.length === 0) return true;
+
+    const deadline = Date.now() + timeoutMs;
+    const lamViec = (async () => {
+        for (let lan = 1; lan <= 3 && Date.now() < deadline; lan++) {
+            if (await pushVanStats({ taiKhoan: currentAccount.taiKhoan, vanId, items })) return true;
+            await sleep(500 * lan);
+        }
+        return false;
+    })();
+
+    let timer;
+    const het = new Promise((r) => { timer = setTimeout(() => r(false), timeoutMs); });
+    const ok = await Promise.race([lamViec, het]);
+    clearTimeout(timer);
+
+    if (!ok) console.log("push api bị lỗi");
+    return ok;
+}
+
+module.exports = { syncKetQua, syncTrangThaiBot, syncKetQuaBatch };
