@@ -1,47 +1,49 @@
 "use strict";
 
-// Cột xanh từ cuối về đầu: cot[0] là cột gần nhất. Hòa (T) bỏ qua, đỏ (B) ngắt cột.
-function LayCotXanh(arr) {
-    const cot = [];
-    let dem = 0;
-    for (let i = arr.length - 1; i >= 0; i--) {
-        if (arr[i] === "P") dem++;
-        else if (arr[i] === "B" && dem > 0) { cot.push(dem); dem = 0; }
+const BET_TOI_THIEU = 4; // bệt tối thiểu
+const KHOI_CHAN_MIN = 2; // khối >= 2 con tính là khối chẵn
+
+// Bỏ Hòa và dữ liệu lạ, giữ B / P
+function layChuoi(arr) {
+    return arr.filter((x) => x === "B" || x === "P");
+}
+
+// Tách các khối cùng màu
+function tachKhoi(s) {
+    const b = [];
+    for (const c of s) {
+        if (b.length && b[b.length - 1].c === c) b[b.length - 1].n++;
+        else b.push({ c, n: 1 });
     }
-    if (dem > 0) cot.push(dem);
-    return cot;
+    return b;
 }
 
-// Có đoạn ">=3, (một hoặc nhiều cột =2), >=3" bắt đầu tại vị trí i không.
-// loc[0] là cột sát nhất, đã bỏ cột 1 con.
-function doanTai(loc, i) {
-    if (!(loc[i] >= 3)) return false;
-    let j = i + 1;
-    let soHai = 0;
-    while (j < loc.length && loc[j] === 2) { soHai++; j++; }
-    return soHai >= 1 && j < loc.length && loc[j] >= 3;
+// Khối chẵn: 2 khối liền trước bệt (A, B) đều >= 2 con
+function laKhoiChan(A, B) {
+    return !!A && !!B && A.n >= KHOI_CHAN_MIN && B.n >= KHOI_CHAN_MIN;
 }
 
-// Đếm số đoạn ở bất kỳ vị trí nào (2 đoạn có thể dính nhau).
-function demDoan(loc) {
-    let doan = 0;
-    for (let i = 0; i < loc.length; i++) {
-        if (doanTai(loc, i)) doan++;
-    }
-    return doan;
-}
-
-// Trả { isOk, uutien }. Bỏ cột xanh 1 con rồi mới xét.
-// Đoạn đầu tiên phải bắt đầu từ cột sát nhất (loc[0]).
-//  >= 2 đoạn -> uutien 1
-//  1 đoạn    -> uutien 0
+// Trả { isOk, uutien }. uutien = độ dài bệt (bệt càng dài càng ưu tiên).
 function CheckXanh3(arr) {
-    if (!Array.isArray(arr)) return { isOk: false, uutien: 0 };
-    const loc = LayCotXanh(arr).filter((n) => n >= 2);
+    const no = { isOk: false, uutien: 0 };
+    if (!Array.isArray(arr)) return no;
 
-    if (!doanTai(loc, 0)) return { isOk: false, uutien: 0 };
+    const khoi = tachKhoi(layChuoi(arr));
+    const n = khoi.length;
+    if (n < 2) return no;
 
-    return { isOk: true, uutien: demDoan(loc) >= 2 ? 1 : 0 };
+    const gay = khoi[n - 1]; // cây gãy
+    const bet = khoi[n - 2]; // bệt
+    const A = khoi[n - 3];   // khối ngay trước bệt
+    const B = khoi[n - 4];   // khối trước A
+
+    // 1. Cây gãy đúng 1 con, bệt >= 4 con
+    if (gay.n !== 1 || bet.n < BET_TOI_THIEU) return no;
+
+    // 2. Không dính khối chẵn
+    if (laKhoiChan(A, B)) return no;
+
+    return { isOk: true, uutien: bet.n };
 }
 
 module.exports = { CheckXanh3 };

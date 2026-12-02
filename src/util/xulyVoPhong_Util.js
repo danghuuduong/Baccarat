@@ -15,13 +15,20 @@ const round2 = (n) => Math.round(n * 100) / 100;
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  THÉP: SoTienThep = [20, 50, 110, 220, 450]
-//   - Đánh xanh theo thép hiện tại. Thua -> ở lại phòng chờ tín hiệu, lên thép kế.
-//   - Thắng -> về thép 1, rời phòng.
-//   - Thua hết thép cuối -> về thép 1, rời phòng.
+//   - Đánh theo màu tín hiệu (B = đỏ, P = xanh).
+//   - Thua  -> thép +1 (giữ cho lần sau), out phòng. Thua thép cuối -> về thép 1.
+//   - Thắng -> về thép 1, out phòng.
+//   - Hòa   -> giữ nguyên thép, out phòng.
+//   - Đỏ thắng bị trừ phí PHI_DO.
 // ═══════════════════════════════════════════════════════════════════════════
 
 const TEN_BOT = "11-THEP";   // đổi nếu server sync cần tên khác
+const SO_THEP_TOI_DA = SoTienThep.length;
+const PHI_DO = 0.05;        // phí khi đỏ (B) thắng. Sảnh phí khác thì sửa ở đây
 let thepIdx = 0;            // 0 = thép 1
+
+// Thép kế sau khi thua: hết thép cuối thì về thép 1
+const thepKeSauThua = () => (thepIdx + 1 >= SO_THEP_TOI_DA ? 0 : thepIdx + 1);
 
 // Thống kê lãi/lỗ THẬT (để tính tut = đỉnh - hiện tại)
 const thongKeThat = { profit: 0, dinh: 0 };
@@ -262,8 +269,8 @@ async function vongLapDatCuoc(page, roomType) {
         if (!vanMoi) { await outPhong(page, "OutPhong -> Không tìm Bắt đầu ván mới - Hoặc Tráo Bài"); return; }
 
         const sach = arraySuDungChinhList.filter(x => x === "B" || x === "P");
-        const tinHieu = LayTinHieu(sach);
-        const kq = CheckXanh3(sach.slice(0, -2));
+        const tinHieu = LayTinHieu(sach);   // "B" | "P" | null
+        const kq = CheckXanh3(sach);
         const abc = tinHieu && kq.isOk;
 
         // Không có tín hiệu: ngồi chờ, đọc kết quả ván kế rồi lấy tín hiệu lại
@@ -282,13 +289,16 @@ async function vongLapDatCuoc(page, roomType) {
             return;
         }
 
-        // ── 2. Đặt xanh theo thép hiện tại ─────────────────────────────────
+        // ── 2. Đặt theo màu tín hiệu, thép hiện tại ────────────────────────
+        const ben = tinHieu;                       // "B" | "P"
+        const laDo = ben === "B";
+        const tenBen = laDo ? "ĐỎ" : "XANH";
         const amount = SoTienThep[thepIdx];
 
         await randomSleep(50, 100);
         if (isDung()) { await outPhong(page, "Đã bấm Dừng - Hủy cược"); return; }
 
-        await datTien(amount, coords.datCuoc_Blue);
+        await datTien(amount, laDo ? coords.datCuoc_Red : coords.datCuoc_Blue);
 
         if (isDung()) { await outPhong(page, "Đã bấm Dừng - Hủy xác nhận cược"); return; }
         await randomSleep(200, 300);
@@ -297,12 +307,12 @@ async function vongLapDatCuoc(page, roomType) {
         setting.set({
             isDatCuocXong: true,
             sotienuocHienTai: amount,
-            bendat: "blue",
+            bendat: laDo ? "red" : "blue",
             soVonBanDau: round2(setting.get("soVonBanDau") - amount),
         });
         capNhatStats();
 
-        showThongBao(page, `Đặt ${amount}K - Thép ${thepIdx + 1}/${SoTienThep.length}`, 999999, "#247afbff");
+        showThongBao(page, `Đặt ${tenBen} ${amount}K - Thép ${thepIdx + 1}/${SO_THEP_TOI_DA}`, 999999, laDo ? "#fb2424ff" : "#247afbff");
 
         // ── 3. Chờ rồi tìm kết quả bằng LED vàng ───────────────────────────
         await sleepKiemTra(10000);
@@ -320,12 +330,13 @@ async function vongLapDatCuoc(page, roomType) {
 
             showThongBao(page, "Lỗi khi check kết quả", 5000, "#fb2424ff");
             setting.set("solenhthua", setting.get("solenhthua") + 1);
-            setting.set("solenhthua_Xanh", setting.get("solenhthua_Xanh") + 1);
+            if (laDo) setting.set("solenhthua_Red", setting.get("solenhthua_Red") + 1);
+            else setting.set("solenhthua_Xanh", setting.get("solenhthua_Xanh") + 1);
             setting.set("profit", round2(setting.get("profit") - amount));
             const tut = ghiThat(-amount);
             syncKetQua("thua", -amount, TEN_BOT, { khoiLuong: amount, phi: 0, tut, thep: thepIdx });
 
-            thepIdx = thepIdx + 1 >= SoTienThep.length ? 0 : thepIdx + 1;
+            thepIdx = thepKeSauThua();
             capNhatStats();
             await outPhong(page, "OutPhong -> Không đọc được kết quả - coi như thua");
             return;
@@ -341,40 +352,43 @@ async function vongLapDatCuoc(page, roomType) {
         if (ketQua === "T") {
             setting.set("soVonBanDau", round2(setting.get("soVonBanDau") + amount));
             capNhatStats();
-            // await outPhong(page, "Hoà cút");
-            // return;
-            continue;
+            await outPhong(page, "Hoà cút");
+            return;
         }
 
-        const thang = ketQua === "P";
+        const thang = ketQua === ben;
         showThongBao(page, `${ketQua === "B" ? "Kết Quả -> ĐỎ" : "Kết Quả -> XANH "}`, 8000, ketQua === "B" ? "#fb2424ff" : "#018cffff");
 
-        const delta = thang ? amount : -amount;
+        // Phí: chỉ khi đặt đỏ và thắng
+        const phi = thang && laDo ? round2(amount * PHI_DO) : 0;
+        const delta = thang ? round2(amount - phi) : -amount;
 
         if (thang) {
             setting.set("solenhwin", setting.get("solenhwin") + 1);
-            setting.set("solenhWin_Xanh", setting.get("solenhWin_Xanh") + 1);
-            setting.set("soVonBanDau", round2(setting.get("soVonBanDau") + amount * 2));
+            if (laDo) setting.set("solenhwin_Red", setting.get("solenhwin_Red") + 1);
+            else setting.set("solenhWin_Xanh", setting.get("solenhWin_Xanh") + 1);
+            setting.set("soVonBanDau", round2(setting.get("soVonBanDau") + amount * 2 - phi));
         } else {
             setting.set("solenhthua", setting.get("solenhthua") + 1);
-            setting.set("solenhthua_Xanh", setting.get("solenhthua_Xanh") + 1);
+            if (laDo) setting.set("solenhthua_Red", setting.get("solenhthua_Red") + 1);
+            else setting.set("solenhthua_Xanh", setting.get("solenhthua_Xanh") + 1);
         }
         setting.set("profit", round2(setting.get("profit") + delta));
 
         const tut = ghiThat(delta);
         const thepDaDanh = thepIdx;
-        syncKetQua(thang ? "win" : "thua", delta, TEN_BOT, { khoiLuong: amount, phi: 0, tut, thep: thepDaDanh });
+        syncKetQua(thang ? "win" : "thua", delta, TEN_BOT, { khoiLuong: amount, phi, tut, thep: thepDaDanh });
         capNhatStats();
 
         // ── 6. Thắng: về thép 1, out ───────────────────────────────────────
         if (thang) {
             thepIdx = 0;
-            await outPhong(page, `✅ Chuồn thôi- Ăn +${amount}K`, "#00fd59ff");
+            await outPhong(page, `✅ Chuồn thôi- Ăn +${delta}K`, "#00fd59ff");
             return;
         }
 
         // ── 7. Thua thép cuối: reset thép 1, out ───────────────────────────
-        if (thepIdx + 1 >= SoTienThep.length) {
+        if (thepIdx + 1 >= SO_THEP_TOI_DA) {
             thepIdx = 0;
             await outPhong(page, `Dí rồi chạy thôi ❌ THUA hết thép -${amount}K`, "#fb2424ff");
             return;
@@ -382,8 +396,8 @@ async function vongLapDatCuoc(page, roomType) {
 
         // ── 8. Thua: lên thép kế, out phòng (giữ thép cho phòng sau) ───────
         thepIdx++;
-        showThongBao(page, `Thua -${amount}K -> Thép ${thepIdx + 1}: ${SoTienThep[thepIdx]}K, chờ tín hiệu`, 5000, "#fb2424ff");
-        continue;
+        await outPhong(page, `❌ Thua -${amount}K -> lần sau Thép ${thepIdx + 1}: ${SoTienThep[thepIdx]}K`, "#fb2424ff");
+        return;
     }
 
     // Nếu thoát vòng lặp do isRunButon = false
@@ -397,7 +411,7 @@ async function restoreBotState(taiKhoan) {
     try {
         const { getToolStats } = require("./mongoDB");
         const tool = await getToolStats(taiKhoan, TEN_BOT);
-        if (tool && typeof tool.thep === "number" && tool.thep >= 0 && tool.thep < SoTienThep.length) {
+        if (tool && typeof tool.thep === "number" && tool.thep >= 0 && tool.thep < SO_THEP_TOI_DA) {
             thepIdx = tool.thep;
         }
     } catch (e) {

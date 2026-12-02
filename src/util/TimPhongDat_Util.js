@@ -17,7 +17,7 @@ function TimPhongDat_Util(phongRoomS = []) {
         // phòng rỗng thì bỏ qua
         const sach = arr.filter(x => x === "B" || x === "P");
         const tinHieu = LayTinHieu(sach);
-        const kq = CheckXanh3(sach.slice(0, -2));
+        const kq = CheckXanh3(sach);
 
         if (tinHieu && kq.isOk && kq.uutien >= 1) {
             DanhSachTimPhong.push({
