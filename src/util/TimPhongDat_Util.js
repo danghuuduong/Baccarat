@@ -2,7 +2,7 @@
 "use strict";
 
 const { DS_PHONG } = require("../config/RoomConfig");
-const { CheckXanh3 } = require("./CheckChay2Ngam");
+const { CheckBet } = require("./CheckChay2Ngam");
 const { LayTinHieu } = require("./Laytinhieu_Util");
 
 /**
@@ -17,9 +17,9 @@ function TimPhongDat_Util(phongRoomS = []) {
         // phòng rỗng thì bỏ qua
         const sach = arr.filter(x => x === "B" || x === "P");
         const tinHieu = LayTinHieu(sach);
-        const kq = CheckXanh3(sach);
+        const kq = CheckBet(sach);
 
-        if (tinHieu && kq.isOk && kq.uutien >= 1) {
+        if (tinHieu && kq.isOk) {
             DanhSachTimPhong.push({
                 uutien: kq.uutien,
                 phong: i + 1,                                   // số phòng 1..8

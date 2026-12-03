@@ -1,31 +1,25 @@
 "use strict";
 // ═══════════════════════════════════════════════════════════════════════════
-//  ENGINE BOT THÉP - chỉ chứa logic, KHÔNG click/đọc màn hình.
-//  Mỗi Bot có state riêng, không dùng chung gì với bot khác.
-//
-//  Cấu hình 1 bot (xem DANH_SACH_BOT ở file xulyVoPhong_Util.js):
-//    ten            : tên gửi 
-//    datThat        : true = bot này đặt chip thật trên màn hình (chỉ nên 1 bot)
-//    capsonhan      : true = có cấp số nhân 1-5
-//    ao             : true = đánh ảo trước, đủ điều kiện mới vào thật
-//    dieukienIsThat : cấp ảo đạt tới thì bật đánh thật (chỉ dùng khi ao = true)
-//    thuan          : true = thuận tín hiệu, false = đánh ngược
-//    isTheoDuong    : false = thua thì lên thép, thắng thì về thép 1
-//                     true  = thắng thì lên thép, thua thì về thép 1
+//  ENGINE BOT - thép lấy từ LayTinHieu (truyền vào mỗi ván), bot chỉ giữ cấp số nhân.
+//    ten, datThat, capsonhan, ao, dieukienIsThat, thuan, isTheoDuong
 // ═══════════════════════════════════════════════════════════════════════════
 const { SoTienThep } = require("../config/RoomConfig");
 
 const round2 = (n) => Math.round(n * 100) / 100;
-const PHI_DO = 0.05;                 // phí khi đỏ (B) thắng
-const MAX_CAP = 5;
+const PHI_DO = 0.05;
+const MAX_CAP = 4;
 const SO_THEP = SoTienThep.length;
-const TONG_THEP = round2(SoTienThep.reduce((a, b) => a + b, 0)); // [10,25,50] = 85
+const TONG_THEP = round2(SoTienThep.reduce((a, b) => a + b, 0));
 const doiMau = (m) => (m === "B" ? "P" : "B");
+const heSo = (cap) => 2 ** (cap - 1);
+
+
+const DANH_SACH_THONG_KE = [];
+
 
 const taoAray = () =>
     Array.from({ length: MAX_CAP }, (_, i) => ({ capsonhan: i + 1, profit: 0, isHienTai: i === 0 }));
 
-// ─── Một "sổ" thép + cấp số nhân (bot dùng 2 sổ: thật và ảo) ────────────────
 class SoThep {
     constructor(coCap, isTheoDuong = false) {
         this.coCap = coCap;
@@ -34,7 +28,6 @@ class SoThep {
     }
 
     reset() {
-        this.thepIdx = 0;
         this.aray = taoAray();
     }
 
@@ -42,109 +35,84 @@ class SoThep {
         return this.coCap ? this.aray.find((x) => x.isHienTai).capsonhan : 1;
     }
 
-    get amount() {
-        return round2(SoTienThep[this.thepIdx] * this.cap);
+    // thepIdx: 0..SO_THEP-1
+    amount(thepIdx) {
+        return round2(SoTienThep[thepIdx] * heSo(this.cap));
     }
 
     datCap(cap) {
         this.aray.forEach((x) => { x.isHienTai = x.capsonhan === cap; });
     }
 
-    // Ghi 1 lệnh thắng/thua. delta = lãi/lỗ của lệnh (đã trừ phí)
-    ghi(thang, delta) {
-        const thepDaDanh = this.thepIdx;
+    // Ghi 1 lệnh thắng/thua. thepDaDanh do tín hiệu quyết định.
+    ghi(thang, delta, thepDaDanh) {
         const capCu = this.cap;
         const o = this.aray[capCu - 1];
         const laThepCuoi = thepDaDanh + 1 >= SO_THEP;
-        const chay = !this.isTheoDuong && !thang && laThepCuoi;   // thua thép cuối (bot cũ)
+        const chay = !this.isTheoDuong && !thang && laThepCuoi;
 
-        // Profit cấp: luôn cộng dồn, riêng cấp 1 có điều kiện reset về 0
         if (this.coCap) {
             o.profit = round2(o.profit + delta);
             const resetCap1 = this.isTheoDuong ? o.profit >= 0 : thang;
             if (capCu === 1 && resetCap1) o.profit = 0;
         }
 
-        // Thép
-        if (this.isTheoDuong) {
-            // thắng thì lên thép, thua hoặc thắng thép cuối thì về thép 1
-            this.thepIdx = thang && !laThepCuoi ? thepDaDanh + 1 : 0;
-        } else {
-            // thắng hoặc cháy thì về thép 1, thua thường thì +1
-            this.thepIdx = thang || chay ? 0 : thepDaDanh + 1;
-        }
-
         if (this.coCap) {
-            // Bot cũ chỉ xét lên cấp khi cháy, bot thép dương xét sau mỗi lệnh thua
             const duocXetLenCap = this.isTheoDuong ? !thang : chay;
+            const nguong = round2(TONG_THEP * heSo(capCu));
 
-            if (duocXetLenCap && o.profit <= -TONG_THEP * capCu) {
-                if (capCu < MAX_CAP) {
-                    // Lên cấp: lỗ cấp hiện tại đủ 85 x cấp
-                    this.datCap(capCu + 1);
-                } else {
-                    // Chuẩn bị lên cấp 6: reset hết về cấp 1
-                    this.aray = taoAray();
-                    this.thepIdx = 0;
-                }
-            } else if (thang && capCu >= 2) {
-
-                // Hạ cấp: gỡ đủ số lỗ của cấp dưới -> reset 2 cấp, về cấp dưới
-                // (thepIdx giữ như vừa tính ở trên, tiền tự tính theo cấp dưới)
-                const duoi = this.aray[capCu - 2];
-                if (o.profit >= -duoi.profit) {
-                    o.profit = 0;
-                    duoi.profit = 0;
-                    this.datCap(capCu - 1);
-                }
+            if (duocXetLenCap && o.profit <= -nguong) {
+                if (capCu < MAX_CAP) this.datCap(capCu + 1);
+                else this.aray = taoAray();
+            } else if (thang && capCu >= 2 && o.profit >= nguong) {
+                this.aray = taoAray();
             }
         }
         return { thepDaDanh, capsonhan: capCu, capMoi: this.cap, chay };
     }
 }
 
-// ─── Bot ─────────────────────────────────────────────────────────────────────
 class Bot {
     constructor(cfg) {
         this.cfg = cfg;
         const coCap = !!cfg.capsonhan;
         const theoDuong = !!cfg.isTheoDuong;
-        this.that = new SoThep(coCap, theoDuong);                  // ArayBot (thật)
-        this.ao = cfg.ao ? new SoThep(coCap, theoDuong) : null;    // ArayBot_Ao (ảo)
-        this.obj = {                                               // object_Bot
+        this.that = new SoThep(coCap, theoDuong);
+        this.ao = cfg.ao ? new SoThep(coCap, theoDuong) : null;
+        this.obj = {
             dieukienIsThat: cfg.dieukienIsThat || 0,
-            isThat: !cfg.ao,                                       // bot không ảo thì luôn thật
+            isThat: !cfg.ao,
             isThuanTinHieu: cfg.thuan !== false,
-            profitStop: TONG_THEP,                                 // 85
+            profitStop: TONG_THEP,
             ProfitThat: 0,
         };
-        this.thongKe = { profit: 0, dinh: 0 };                     // để tính tut
+        this.thongKe = { profit: 0, dinh: 0 };
     }
 
     get so() {
         return this.obj.isThat ? this.that : this.ao;
     }
 
-    // Tạo lệnh cho ván này từ tín hiệu "B" | "P"
-    layLenh(tinHieu) {
+    // con: "B" | "P" (màu bệt), thep: 1..3 từ LayTinHieu
+    layLenh(con, thep) {
         const so = this.so;
+        const idx = Math.min(Math.max(thep - 1, 0), SO_THEP - 1);
         return {
-            ben: this.obj.isThuanTinHieu ? tinHieu : doiMau(tinHieu),
-            amount: so.amount,
-            thep: so.thepIdx,
+            ben: this.obj.isThuanTinHieu ? con : doiMau(con),
+            amount: so.amount(idx),
+            thep: idx,
             capsonhan: so.cap,
             laThat: this.obj.isThat,
         };
     }
 
-    // Xử lý kết quả "B" | "P" (không gọi với "T")
     xuLy(lenh, ketQua) {
         const thang = ketQua === lenh.ben;
         const phi = thang && lenh.ben === "B" ? round2(lenh.amount * PHI_DO) : 0;
         const delta = thang ? round2(lenh.amount - phi) : -lenh.amount;
 
         const so = lenh.laThat ? this.that : this.ao;
-        const r = so.ghi(thang, delta);
+        const r = so.ghi(thang, delta, lenh.thep);
         const kq = {
             thang, delta, phi,
             amount: lenh.amount,
@@ -166,7 +134,6 @@ class Bot {
         return kq;
     }
 
-    // Lãi/lỗ thật cộng dồn, trả về tut = đỉnh - hiện tại
     ghiThat(delta) {
         const t = this.thongKe;
         t.profit = round2(t.profit + delta);
@@ -190,7 +157,7 @@ class Bot {
     tomTat() {
         const o = this.obj;
         const so = this.so;
-        return `[${this.cfg.ten}] ${o.isThat ? "THẬT" : "ẢO"} cấp ${so.cap} thép ${so.thepIdx + 1}`
+        return `[${this.cfg.ten}] ${o.isThat ? "THẬT" : "ẢO"} cấp ${so.cap}`
             + ` | ProfitThat ${o.ProfitThat}`;
     }
 }

@@ -1,14 +1,12 @@
 "use strict";
 
-const BET_TOI_THIEU = 4; // bệt tối thiểu
-const KHOI_CHAN_MIN = 2; // khối >= 2 con tính là khối chẵn
+const BET_MIN = 4;
+const BET_MAX = 6;
 
-// Bỏ Hòa và dữ liệu lạ, giữ B / P
 function layChuoi(arr) {
     return arr.filter((x) => x === "B" || x === "P");
 }
 
-// Tách các khối cùng màu
 function tachKhoi(s) {
     const b = [];
     for (const c of s) {
@@ -18,32 +16,18 @@ function tachKhoi(s) {
     return b;
 }
 
-// Khối chẵn: 2 khối liền trước bệt (A, B) đều >= 2 con
-function laKhoiChan(A, B) {
-    return !!A && !!B && A.n >= KHOI_CHAN_MIN && B.n >= KHOI_CHAN_MIN;
-}
-
-// Trả { isOk, uutien }. uutien = độ dài bệt (bệt càng dài càng ưu tiên).
-function CheckXanh3(arr) {
+// Bệt 4-6 xanh hoặc đỏ ở cuối chuỗi thì vào phòng
+function CheckBet(arr) {
     const no = { isOk: false, uutien: 0 };
     if (!Array.isArray(arr)) return no;
 
     const khoi = tachKhoi(layChuoi(arr));
-    const n = khoi.length;
-    if (n < 2) return no;
+    if (!khoi.length) return no;
 
-    const gay = khoi[n - 1]; // cây gãy
-    const bet = khoi[n - 2]; // bệt
-    const A = khoi[n - 3];   // khối ngay trước bệt
-    const B = khoi[n - 4];   // khối trước A
+    const n = khoi[khoi.length - 1].n;
+    if (n < BET_MIN || n > BET_MAX) return no;
 
-    // 1. Cây gãy đúng 1 con, bệt >= 4 con
-    if (gay.n !== 1 || bet.n < BET_TOI_THIEU) return no;
-
-    // 2. Không dính khối chẵn
-    if (laKhoiChan(A, B)) return no;
-
-    return { isOk: true, uutien: bet.n };
+    return { isOk: true, uutien: n };
 }
 
-module.exports = { CheckXanh3 };
+module.exports = { CheckBet };

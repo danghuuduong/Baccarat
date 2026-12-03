@@ -3,60 +3,65 @@ const { showThongBao, cancelThongBao } = require("../UI/UI_ThongBao");
 const setting = require("../State/setting");
 const { TimAnhDuaTrenListPop_Util } = require("./TimAnhDuaTrenListPop_Util");
 const { DocKetQuaVang } = require("./DocKetQuaVang");
-const { typeRoom, TaoDoChip_Room, ToaDoTab, TOA_DO_THOAT_PHONG, TRAO_BAI_IMG, SoTienThep } = require("../config/RoomConfig");
-const { LayTinHieu } = require("./Laytinhieu_Util");
+const { typeRoom, TaoDoChip_Room, ToaDoTab, TOA_DO_THOAT_PHONG, SoTienThep } = require("../config/RoomConfig");
 const { showLuoiBi, hideLuoiBi, showStats } = require("../UI/UI_InGame");
 const { randomSleep, sleep } = require("./Sleep_Util");
 const { DocKetQuaXanh } = require("./DocKetQuaXanh");
 const { syncKetQuaBatch } = require("./syncStats");
-const { CheckXanh3 } = require("./CheckChay2Ngam");
 const { Bot } = require("./BotThep_Engine");
+const { LayTinHieu, DemBetHienTai } = require("./Laytinhieu_Util");
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
+// Thống kê theo độ dài bệt: { 4: { win, thua } }
+const thongKeBet = {};
+
+function ghiBet(soBet, thang) {
+    if (!thongKeBet[soBet]) thongKeBet[soBet] = { win: 0, thua: 0 };
+    thongKeBet[soBet][thang ? "win" : "thua"]++;
+}
+
+function inBangBet() {
+    const rows = {};
+    Object.keys(thongKeBet)
+        .sort((a, b) => thongKeBet[b].win - thongKeBet[a].win)
+        .forEach((k) => {
+            const { win, thua } = thongKeBet[k];
+            const tong = win + thua;
+            rows[`Bệt ${k}`] = {
+                win,
+                thua,
+                tong,
+                "tỉ lệ win %": tong ? Math.round((win / tong) * 100) : 0,
+            };
+        });
+    console.clear();
+    console.table(rows);
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
-//  DANH SÁCH BOT - muốn thêm bot 7 8 9 thì chỉ cần thêm 1 dòng ở đây.
-//   ten            : tên gửi syncKetQuaBatch (đổi nếu server cần tên khác)
-//   datThat        : true = đặt chip thật trên màn hình (CHỈ 1 bot nên bật)
-//   capsonhan      : có cấp số nhân 1-5
-//   ao             : đánh ảo trước, cấp ảo >= dieukienIsThat mới vào thật
-//   thuan          : true = thuận tín hiệu, false = đánh ngược
-//   isTheoDuong    : false = thép âm (thua lên thép), true = thép dương (thắng lên thép)
-//  Tất cả bot dùng chung tín hiệu mỗi ván, state mỗi bot riêng.
-//  Chỉ kết quả THẬT mới gửi server (ảo chỉ tính nội bộ).
+//  DANH SÁCH BOT
+//  Thép lấy từ LayTinHieu (bệt 4/5/6 => thép 1/2/3), bot chỉ giữ cấp số nhân.
 // ═══════════════════════════════════════════════════════════════════════════
 const DANH_SACH_BOT = [
     // ── Thép âm ──
-    { ten: "Thuận", datThat: true, capsonhan: false, ao: false, thuan: true, isTheoDuong: false },
-    { ten: "0-X", capsonhan: true, ao: false, thuan: true, isTheoDuong: false },
-    { ten: "1-X", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: true, isTheoDuong: false },
-    { ten: "2-X", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: true, isTheoDuong: false },
-    { ten: "3-X", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: true, isTheoDuong: false },
-    { ten: "4-X", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: true, isTheoDuong: false },
-    { ten: "Ngược", datThat: true, capsonhan: false, ao: false, thuan: false, isTheoDuong: false },
-    { ten: "0-x", capsonhan: true, ao: false, thuan: false, isTheoDuong: false },
-    { ten: "1-x", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: false, isTheoDuong: false },
-    { ten: "2-x", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: false, isTheoDuong: false },
-    { ten: "3-x", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: false, isTheoDuong: false },
-    { ten: "4-x", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: false, isTheoDuong: false },
+    { ten: "__Thuận__", datThat: true, capsonhan: false, ao: false, thuan: true, isTheoDuong: false },
+    { ten: "0-DCA-", capsonhan: true, ao: false, thuan: true, isTheoDuong: false },
+    { ten: "1-DCA-", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: true, isTheoDuong: false },
+    { ten: "2-DCA-", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: true, isTheoDuong: false },
+    { ten: "3-DCA-", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: true, isTheoDuong: false },
+    { ten: "4-DCA-", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: true, isTheoDuong: false },
 
-    // ── Thép dương (tên có dấu *) ──
-    { ten: "Thuận*", datThat: false, capsonhan: false, ao: false, thuan: true, isTheoDuong: true },
-    { ten: "0-X*", capsonhan: true, ao: false, thuan: true, isTheoDuong: true },
-    { ten: "1-X*", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: true, isTheoDuong: true },
-    { ten: "2-X*", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: true, isTheoDuong: true },
-    { ten: "3-X*", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: true, isTheoDuong: true },
-    { ten: "4-X*", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: true, isTheoDuong: true },
-    { ten: "Ngược*", datThat: false, capsonhan: false, ao: false, thuan: false, isTheoDuong: true },
-    { ten: "0-x*", capsonhan: true, ao: false, thuan: false, isTheoDuong: true },
-    { ten: "1-x*", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: false, isTheoDuong: true },
-    { ten: "2-x*", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: false, isTheoDuong: true },
-    { ten: "3-x*", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: false, isTheoDuong: true },
-    { ten: "4-x*", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: false, isTheoDuong: true },
+    // ── Thép dương ──
+    { ten: "__Ngược DCA+__*", datThat: false, capsonhan: false, ao: false, thuan: false, isTheoDuong: true },
+    { ten: "5-DCA+", capsonhan: true, ao: false, thuan: false, isTheoDuong: true },
+    { ten: "6-DCA+", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: false, isTheoDuong: true },
+    { ten: "7-DCA+", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: false, isTheoDuong: true },
+    { ten: "8-DCA+", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: false, isTheoDuong: true },
+    { ten: "9-DCA+", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: false, isTheoDuong: true },
 ];
 
 const bots = DANH_SACH_BOT.map((cfg) => new Bot(cfg));
-const botManHinh = bots.find((b) => b.cfg.datThat);   // bot đặt chip thật (có thể không có)
 
 function buildStats() {
     return {
@@ -69,9 +74,7 @@ function buildStats() {
         solenhthua_Red: setting.get("solenhthua_Red"),
         solenhWin_Xanh: setting.get("solenhWin_Xanh"),
         solenhthua_Xanh: setting.get("solenhthua_Xanh"),
-
         thongkesolieuthep: setting.get("thongkesolieuthep"),
-
         soChuoiDat: setting.get("soChuoiDat"),
         TonThat_Max: setting.get("TonThat_Max"),
     };
@@ -87,28 +90,11 @@ const toItem = (bot, r) => ({
     tut: r.tut,
 });
 
-// Cập nhật setting hiển thị cho bot đặt chip thật
-function apDungSettingManHinh(r, laDo) {
-    if (r.thang) {
-        setting.set("solenhwin", setting.get("solenhwin") + 1);
-        if (laDo) setting.set("solenhwin_Red", setting.get("solenhwin_Red") + 1);
-        else setting.set("solenhWin_Xanh", setting.get("solenhWin_Xanh") + 1);
-        setting.set("soVonBanDau", round2(setting.get("soVonBanDau") + r.amount * 2 - r.phi));
-    } else {
-        setting.set("solenhthua", setting.get("solenhthua") + 1);
-        if (laDo) setting.set("solenhthua_Red", setting.get("solenhthua_Red") + 1);
-        else setting.set("solenhthua_Xanh", setting.get("solenhthua_Xanh") + 1);
-    }
-    setting.set("profit", round2(setting.get("profit") + r.delta));
-}
-
 // Mảng bi đang dùng để lấy tín hiệu
 let arraySuDungChinhList = [];
 
-// Kiểm tra xem người dùng đã bấm Dừng Lại chưa
 const isDung = () => !setting.get("isRunButon");
 
-// Sleep có thể ngắt ngay lập tức khi người dùng bấm Dừng Lại
 async function sleepKiemTra(ms, step = 100) {
     const start = Date.now();
     while (Date.now() - start < ms) {
@@ -147,15 +133,11 @@ async function outPhong(page, lyDo, cl = "#d7f706ff") {
             await page.mouse.click(51, 370, { delay: 100 });
             await randomSleep(200, 333);
 
-            // Kiểm tra nếu đã mất HotUi thì dừng click sớm
             const stillHot = await TimAnhDuaTrenListPop_Util(page, ["HotUi"], 700);
-            if (!stillHot) {
-                break;
-            }
+            if (!stillHot) break;
         }
     }
 
-    // Chỉ tiếp tục chạy vòng lặp chụp màn hình nếu nút Bắt Đầu vẫn đang bật
     if (setting.get("isRunButon")) {
         setting.set("isStart", true);
         setTimeout(() => {
@@ -178,13 +160,12 @@ async function xulyVoPhong_Util(page, danhSach) {
     const nhomTot = danhSach.filter(p => p.uutien === uuTienMax);
     const phongTotNhat = nhomTot[Math.floor(Math.random() * nhomTot.length)];
 
-    // ── Lần 1: Click vào phòng được chọn ──────────────────────────────────
+    // Lần 1: click vào phòng
     await page.mouse.click(
         Math.round(phongTotNhat.x),
         Math.round(phongTotNhat.y)
     );
 
-    // Check loại phòng
     let roomType = await TimAnhDuaTrenListPop_Util(page, [typeRoom.room_a, typeRoom.room_b], 3000);
 
     if (isDung()) {
@@ -193,7 +174,7 @@ async function xulyVoPhong_Util(page, danhSach) {
     }
 
     if (!roomType) {
-        // ── Lần 2: Click lại + tìm thêm 2 giây ──────────────────────────────
+        // Lần 2: click lại
         await page.mouse.click(
             Math.round(phongTotNhat.x),
             Math.round(phongTotNhat.y)
@@ -211,16 +192,13 @@ async function xulyVoPhong_Util(page, danhSach) {
         return;
     }
 
-    // Lấy thẳng arr của phòng đã chọn
     arraySuDungChinhList = [...(phongTotNhat.arr || [])];
 
-    // ── Phần đặt cược ─────────────────────────────────────────────────────
     const thongBao = `Phòng: ${phongTotNhat.phong} => 
      ${roomType === typeRoom.room_a ? "Sảnh Sexy" : "Sảnh Bacarat"}`;
 
     showThongBao(page, thongBao, 5000);
 
-    // Hiển thị lưới bi + thống kê ban đầu
     showLuoiBi(page, arraySuDungChinhList);
     showStats(page, buildStats());
 
@@ -229,7 +207,6 @@ async function xulyVoPhong_Util(page, danhSach) {
     return roomType;
 }
 
-// ─── Vòng lặp đặt cược chính ─────────────────────────────────────────────────
 // ─── Vòng lặp đặt cược chính ─────────────────────────────────────────────────
 async function vongLapDatCuoc(page, roomType) {
     const coords = TaoDoChip_Room[roomType];
@@ -306,21 +283,14 @@ async function vongLapDatCuoc(page, roomType) {
         if (!vanMoi) { await outPhong(page, "OutPhong -> Không tìm Bắt đầu ván mới - Hoặc Tráo Bài"); return; }
 
         const sach = arraySuDungChinhList.filter(x => x === "B" || x === "P");
-        const tinHieu = LayTinHieu(sach);
-        const kq = CheckXanh3(sach);
-        const abc = tinHieu && kq.isOk;
+        const tin = LayTinHieu(sach);          // { con, thep } | null
+        const soBet = DemBetHienTai(sach);
 
-        if (isDung()) {
-            await outPhong(page, "Đã bấm Dừng - Hủy cược");
-            return;
-        }
-        if (!abc) {
-            await outPhong(page, "Không có tín hiệu - Out phòng");
-            return;
-        }
+        if (isDung()) { await outPhong(page, "Đã bấm Dừng - Hủy cược"); return; }
+        if (!tin) { await outPhong(page, "Không có tín hiệu - Out phòng"); return; }
 
         // ── 2. Mỗi bot ra lệnh riêng, gom tiền THẬT theo từng bên ──────────
-        const dsLenh = bots.map((bot) => ({ bot, lenh: bot.layLenh(tinHieu) }));
+        const dsLenh = bots.map((bot) => ({ bot, lenh: bot.layLenh(tin.con, tin.thep) }));
         const thatList = dsLenh.filter((x) => x.lenh.laThat);
 
         const tongDo = round2(thatList.filter((x) => x.lenh.ben === "B").reduce((s, x) => s + x.lenh.amount, 0));
@@ -349,7 +319,6 @@ async function vongLapDatCuoc(page, roomType) {
             capNhatStats();
         }
 
-        // Thông báo cả 2 bên: tổng + từng bot
         const dongBen = (ten, ben, tong) => {
             const ds = thatList
                 .filter((x) => x.lenh.ben === ben)
@@ -359,6 +328,7 @@ async function vongLapDatCuoc(page, roomType) {
         };
         const nenThongBao = benRong === "B" ? "#fb2424ff" : benRong === "P" ? "#247afbff" : "#d7f706ff";
 
+        showThongBao(page, `Bệt ${soBet} | Thép ${tin.thep}`, 7000, "#d7f706ff");
         showThongBao(page, dongBen("XANH", "P", tongXanh), 7000, "#247afbff");
         showThongBao(page, dongBen(" ĐỎ ", "B", tongDo), 7000, "#fb2424ff");
         showThongBao(
@@ -383,15 +353,12 @@ async function vongLapDatCuoc(page, roomType) {
             }
 
             showThongBao(page, "Lỗi khi check kết quả", 5000, "#fb2424ff");
-            // Ép kết quả = bên đối diện bên đã đặt chip (nếu không đặt chip thì ép đối diện bên Đỏ)
             const ketQuaEp = (benRong || "B") === "B" ? "P" : "B";
             const items = [];
-            let rongThat = 0;
             for (const { bot, lenh } of dsLenh) {
-                if (!lenh.laThat) continue;     // bot ảo giữ nguyên state
+                if (!lenh.laThat) continue;
                 const r = bot.xuLy(lenh, ketQuaEp);
                 items.push(toItem(bot, r));
-                rongThat = round2(rongThat + r.delta);
             }
             syncKetQuaBatch(items).catch(() => { });
             if (benRong) setting.set("profit", round2(setting.get("profit") - tienChip));
@@ -407,12 +374,22 @@ async function vongLapDatCuoc(page, roomType) {
         showLuoiBi(page, arraySuDungChinhList);
 
         // Hòa: hoàn tiền chip, mọi bot giữ nguyên state, out
+        // if (ketQua === "T") {
+        //     if (benRong) setting.set("soVonBanDau", round2(setting.get("soVonBanDau") + tienChip));
+        //     capNhatStats();
+        //     await outPhong(page, "Hoà cút");
+        //     return;
+        // }
+        // Hòa: hoàn tiền chip, mọi bot giữ nguyên state, ở lại phòng đánh tiếp
         if (ketQua === "T") {
             if (benRong) setting.set("soVonBanDau", round2(setting.get("soVonBanDau") + tienChip));
             capNhatStats();
-            await outPhong(page, "Hoà cút");
-            return;
+            showThongBao(page, "Hoà - ở lại ván sau", 4000, "#00c853ff");
+            continue;
         }
+
+        ghiBet(soBet, ketQua === tin.con);
+        inBangBet();
 
         showThongBao(page, `${ketQua === "B" ? "Kết Quả -> ĐỎ" : "Kết Quả -> XANH "}`, 8000, ketQua === "B" ? "#fb2424ff" : "#018cffff");
 
@@ -421,7 +398,6 @@ async function vongLapDatCuoc(page, roomType) {
         for (const { bot, lenh } of dsLenh) {
             const r = bot.xuLy(lenh, ketQua);
             if (lenh.laThat) items.push(toItem(bot, r));
-            // console.log(bot.tomTat(), r.laThat ? (r.thang ? "WIN" : "LOSE") : (r.thang ? "ảo win" : "ảo lose"));
         }
         syncKetQuaBatch(items).catch(() => { });
 
@@ -451,15 +427,28 @@ async function vongLapDatCuoc(page, roomType) {
         if (Object.keys(capNhat).length) setting.set(capNhat);
         capNhatStats();
 
-        // ── 6. Out phòng theo tiền ròng thật ───────────────────────────────
-        if (!benRong) {
-            await outPhong(page, "Hòa vốn - hai bên bằng nhau");
-        } else if (lai > 0) {
-            await outPhong(page, `✅ Chuồn thôi- Ăn +${lai}K`, "#00fd59ff");
-        } else {
-            await outPhong(page, `❌ Thua ${lai}K`, "#fb2424ff");
+        // ── 6. Thắng / hòa vốn thì out, thua thì ở lại đánh tiếp ───────────
+        // if (!benRong) {
+        //     await outPhong(page, "Hòa vốn - hai bên bằng nhau");
+        //     return;
+        // }
+        // if (lai > 0) {
+        //     await outPhong(page, `✅ Chuồn thôi- Ăn +${lai}K`, "#00fd59ff");
+        //     return;
+        // }
+
+        // // Thua: ở lại, vòng sau LayTinHieu lại; hết tín hiệu thì out ở bước 1
+        // showThongBao(page, `❌ Thua ${lai}K - ở lại đánh tiếp`, 4000, "#fb2424ff");
+        // continue;
+        // continue;
+
+        const sachMoi = arraySuDungChinhList.filter(x => x === "B" || x === "P");
+        if (!LayTinHieu(sachMoi)) {
+            await outPhong(page, "Hết tín hiệu - Out ngay");
+            return;
         }
-        return;
+        continue;
+
     }
 
     if (isDung()) {
@@ -467,22 +456,9 @@ async function vongLapDatCuoc(page, roomType) {
     }
 }
 
-// ─── Khôi phục thép từ dữ liệu API (chỉ bot không ảo, vì bot ảo bắt đầu từ ảo) ───
-// Lưu ý: DB không lưu `thep` nữa nên hàm này thực tế không khôi phục được gì.
-// Giữ lại để không vỡ import ở file khác.
+// Giữ lại để không vỡ import ở file khác. Thép không còn lưu trong bot nên không khôi phục gì.
 async function restoreBotState(taiKhoan) {
-    const { getToolStats } = require("./mongoDB");
-    for (const bot of bots) {
-        if (bot.cfg.ao) continue;
-        try {
-            const tool = await getToolStats(taiKhoan, bot.cfg.ten);
-            if (tool && typeof tool.thep === "number" && tool.thep >= 0 && tool.thep < SoTienThep.length) {
-                bot.that.thepIdx = tool.thep;
-            }
-        } catch (e) {
-            // console.error(`[BotRestore] Lỗi khi khôi phục ${bot.cfg.ten}:`, e.message);
-        }
-    }
+    return;
 }
 
 module.exports = { xulyVoPhong_Util, restoreBotState };
