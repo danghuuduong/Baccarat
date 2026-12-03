@@ -10,6 +10,8 @@
 //    ao             : true = đánh ảo trước, đủ điều kiện mới vào thật
 //    dieukienIsThat : cấp ảo đạt tới thì bật đánh thật (chỉ dùng khi ao = true)
 //    thuan          : true = thuận tín hiệu, false = đánh ngược
+//    isTheoDuong    : false = thua thì lên thép, thắng thì về thép 1
+//                     true  = thắng thì lên thép, thua thì về thép 1
 // ═══════════════════════════════════════════════════════════════════════════
 const { SoTienThep } = require("../config/RoomConfig");
 
@@ -25,8 +27,9 @@ const taoAray = () =>
 
 // ─── Một "sổ" thép + cấp số nhân (bot dùng 2 sổ: thật và ảo) ────────────────
 class SoThep {
-    constructor(coCap) {
+    constructor(coCap, isTheoDuong = false) {
         this.coCap = coCap;
+        this.isTheoDuong = isTheoDuong;
         this.reset();
     }
 
@@ -52,21 +55,42 @@ class SoThep {
         const thepDaDanh = this.thepIdx;
         const capCu = this.cap;
         const o = this.aray[capCu - 1];
-        const chay = !thang && thepDaDanh + 1 >= SO_THEP;   // thua thép cuối
+        const laThepCuoi = thepDaDanh + 1 >= SO_THEP;
+        const chay = !this.isTheoDuong && !thang && laThepCuoi;   // thua thép cuối (bot cũ)
 
-        // Profit cấp: cấp 1 thắng thì reset 0, còn lại cộng dồn
-        if (this.coCap) o.profit = capCu === 1 && thang ? 0 : round2(o.profit + delta);
+        // Profit cấp: luôn cộng dồn, riêng cấp 1 có điều kiện reset về 0
+        if (this.coCap) {
+            o.profit = round2(o.profit + delta);
+            const resetCap1 = this.isTheoDuong ? o.profit >= 0 : thang;
+            if (capCu === 1 && resetCap1) o.profit = 0;
+        }
 
-        // Thép: thắng hoặc cháy thì về thép 1, thua thường thì +1
-        if (thang || chay) this.thepIdx = 0;
-        else this.thepIdx++;
+        // Thép
+        if (this.isTheoDuong) {
+            // thắng thì lên thép, thua hoặc thắng thép cuối thì về thép 1
+            this.thepIdx = thang && !laThepCuoi ? thepDaDanh + 1 : 0;
+        } else {
+            // thắng hoặc cháy thì về thép 1, thua thường thì +1
+            this.thepIdx = thang || chay ? 0 : thepDaDanh + 1;
+        }
 
         if (this.coCap) {
-            if (chay && capCu < MAX_CAP && o.profit <= -TONG_THEP * capCu) {
-                // Lên cấp: lỗ cấp hiện tại đủ 85 x cấp
-                this.datCap(capCu + 1);
+            // Bot cũ chỉ xét lên cấp khi cháy, bot thép dương xét sau mỗi lệnh thua
+            const duocXetLenCap = this.isTheoDuong ? !thang : chay;
+
+            if (duocXetLenCap && o.profit <= -TONG_THEP * capCu) {
+                if (capCu < MAX_CAP) {
+                    // Lên cấp: lỗ cấp hiện tại đủ 85 x cấp
+                    this.datCap(capCu + 1);
+                } else {
+                    // Chuẩn bị lên cấp 6: reset hết về cấp 1
+                    this.aray = taoAray();
+                    this.thepIdx = 0;
+                }
             } else if (thang && capCu >= 2) {
+
                 // Hạ cấp: gỡ đủ số lỗ của cấp dưới -> reset 2 cấp, về cấp dưới
+                // (thepIdx giữ như vừa tính ở trên, tiền tự tính theo cấp dưới)
                 const duoi = this.aray[capCu - 2];
                 if (o.profit >= -duoi.profit) {
                     o.profit = 0;
@@ -83,16 +107,18 @@ class SoThep {
 class Bot {
     constructor(cfg) {
         this.cfg = cfg;
-        this.that = new SoThep(!!cfg.capsonhan);                 // ArayBot (thật)
-        this.ao = cfg.ao ? new SoThep(!!cfg.capsonhan) : null;   // ArayBot_Ao (ảo)
-        this.obj = {                                             // object_Bot
+        const coCap = !!cfg.capsonhan;
+        const theoDuong = !!cfg.isTheoDuong;
+        this.that = new SoThep(coCap, theoDuong);                  // ArayBot (thật)
+        this.ao = cfg.ao ? new SoThep(coCap, theoDuong) : null;    // ArayBot_Ao (ảo)
+        this.obj = {                                               // object_Bot
             dieukienIsThat: cfg.dieukienIsThat || 0,
-            isThat: !cfg.ao,                                     // bot không ảo thì luôn thật
+            isThat: !cfg.ao,                                       // bot không ảo thì luôn thật
             isThuanTinHieu: cfg.thuan !== false,
-            profitStop: TONG_THEP,                               // 85
+            profitStop: TONG_THEP,                                 // 85
             ProfitThat: 0,
         };
-        this.thongKe = { profit: 0, dinh: 0 };                   // để tính tut
+        this.thongKe = { profit: 0, dinh: 0 };                     // để tính tut
     }
 
     get so() {

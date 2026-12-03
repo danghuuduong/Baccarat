@@ -21,23 +21,38 @@ const round2 = (n) => Math.round(n * 100) / 100;
 //   capsonhan      : có cấp số nhân 1-5
 //   ao             : đánh ảo trước, cấp ảo >= dieukienIsThat mới vào thật
 //   thuan          : true = thuận tín hiệu, false = đánh ngược
+//   isTheoDuong    : false = thép âm (thua lên thép), true = thép dương (thắng lên thép)
 //  Tất cả bot dùng chung tín hiệu mỗi ván, state mỗi bot riêng.
 //  Chỉ kết quả THẬT mới gửi server (ảo chỉ tính nội bộ).
 // ═══════════════════════════════════════════════════════════════════════════
 const DANH_SACH_BOT = [
-    { ten: "Thuận", datThat: true, capsonhan: false, ao: false, thuan: true },                   // bot 1
-    { ten: "0-X", capsonhan: true, ao: false, thuan: true },            // bot 2
-    { ten: "1-X", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: true },            // bot 3
-    { ten: "2-X", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: true },            // bot 4
-    { ten: "3-X", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: true },            // bot 4
-    { ten: "4-X", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: true },
-    // bot 4
-    { ten: "Ngược", datThat: true, capsonhan: false, ao: false, thuan: false },
-    { ten: "0-x", capsonhan: true, ao: false, thuan: false },            // bot 2 
-    { ten: "1-x", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: false },           // bot 5
-    { ten: "2-x", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: false },           // bot 6
-    { ten: "3-x", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: false },           // bot 6
-    { ten: "4-x", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: false },           // bot 6
+    // ── Thép âm ──
+    { ten: "Thuận", datThat: true, capsonhan: false, ao: false, thuan: true, isTheoDuong: false },
+    { ten: "0-X", capsonhan: true, ao: false, thuan: true, isTheoDuong: false },
+    { ten: "1-X", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: true, isTheoDuong: false },
+    { ten: "2-X", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: true, isTheoDuong: false },
+    { ten: "3-X", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: true, isTheoDuong: false },
+    { ten: "4-X", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: true, isTheoDuong: false },
+    { ten: "Ngược", datThat: true, capsonhan: false, ao: false, thuan: false, isTheoDuong: false },
+    { ten: "0-x", capsonhan: true, ao: false, thuan: false, isTheoDuong: false },
+    { ten: "1-x", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: false, isTheoDuong: false },
+    { ten: "2-x", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: false, isTheoDuong: false },
+    { ten: "3-x", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: false, isTheoDuong: false },
+    { ten: "4-x", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: false, isTheoDuong: false },
+
+    // ── Thép dương (tên có dấu *) ──
+    { ten: "Thuận*", datThat: false, capsonhan: false, ao: false, thuan: true, isTheoDuong: true },
+    { ten: "0-X*", capsonhan: true, ao: false, thuan: true, isTheoDuong: true },
+    { ten: "1-X*", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: true, isTheoDuong: true },
+    { ten: "2-X*", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: true, isTheoDuong: true },
+    { ten: "3-X*", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: true, isTheoDuong: true },
+    { ten: "4-X*", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: true, isTheoDuong: true },
+    { ten: "Ngược*", datThat: false, capsonhan: false, ao: false, thuan: false, isTheoDuong: true },
+    { ten: "0-x*", capsonhan: true, ao: false, thuan: false, isTheoDuong: true },
+    { ten: "1-x*", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: false, isTheoDuong: true },
+    { ten: "2-x*", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: false, isTheoDuong: true },
+    { ten: "3-x*", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: false, isTheoDuong: true },
+    { ten: "4-x*", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: false, isTheoDuong: true },
 ];
 
 const bots = DANH_SACH_BOT.map((cfg) => new Bot(cfg));
