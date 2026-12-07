@@ -1,29 +1,29 @@
 "use strict";
 // ═══════════════════════════════════════════════════════════════════════════
 //  ENGINE BOT - thép lấy từ LayTinHieu (truyền vào mỗi ván), bot chỉ giữ cấp số nhân.
-//    ten, datThat, capsonhan, ao, dieukienIsThat, thuan, isTheoDuong
+//    ten, datThat, capsonhan, ao, dieukienIsThat, thuan, isTheoDuong, max_Cap
+//  - Sổ ẢO: leo cấp không giới hạn, không gãy, không thống kê.
+//  - Sổ THẬT: giới hạn bởi max_Cap (mặc định MAX_CAP = 4), có gãy, có thống kê.
 // ═══════════════════════════════════════════════════════════════════════════
 const { SoTienThep } = require("../config/RoomConfig");
 
 const round2 = (n) => Math.round(n * 100) / 100;
 const PHI_DO = 0.05;
-const MAX_CAP = 4;
+const MAX_CAP = 4; // mặc định cho sổ thật nếu bot không khai báo max_Cap
 const SO_THEP = SoTienThep.length;
 const TONG_THEP = round2(SoTienThep.reduce((a, b) => a + b, 0));
 const doiMau = (m) => (m === "B" ? "P" : "B");
 const heSo = (cap) => 2 ** (cap - 1);
 
-
 const DANH_SACH_THONG_KE = [];
 
-
-const taoAray = () =>
-    Array.from({ length: MAX_CAP }, (_, i) => ({ capsonhan: i + 1, profit: 0, isHienTai: i === 0 }));
+const taoAray = () => [{ capsonhan: 1, profit: 0, isHienTai: true }];
 
 class SoThep {
-    constructor(coCap, isTheoDuong = false) {
+    constructor(coCap, isTheoDuong = false, maxCap = MAX_CAP) {
         this.coCap = coCap;
         this.isTheoDuong = isTheoDuong;
+        this.maxCap = maxCap; // ảo: Infinity
         this.reset();
     }
 
@@ -41,6 +41,9 @@ class SoThep {
     }
 
     datCap(cap) {
+        while (this.aray.length < cap) {
+            this.aray.push({ capsonhan: this.aray.length + 1, profit: 0, isHienTai: false });
+        }
         this.aray.forEach((x) => { x.isHienTai = x.capsonhan === cap; });
     }
 
@@ -50,6 +53,7 @@ class SoThep {
         const o = this.aray[capCu - 1];
         const laThepCuoi = thepDaDanh + 1 >= SO_THEP;
         const chay = !this.isTheoDuong && !thang && laThepCuoi;
+        let gay = false;
 
         if (this.coCap) {
             o.profit = round2(o.profit + delta);
@@ -62,13 +66,16 @@ class SoThep {
             const nguong = round2(TONG_THEP * heSo(capCu));
 
             if (duocXetLenCap && o.profit <= -nguong) {
-                if (capCu < MAX_CAP) this.datCap(capCu + 1);
-                else this.aray = taoAray();
+                if (capCu < this.maxCap) this.datCap(capCu + 1);
+                else {
+                    this.aray = taoAray();
+                    gay = true;
+                }
             } else if (thang && capCu >= 2 && o.profit >= nguong) {
                 this.aray = taoAray();
             }
         }
-        return { thepDaDanh, capsonhan: capCu, capMoi: this.cap, chay };
+        return { thepDaDanh, capsonhan: capCu, capMoi: this.cap, chay, gay };
     }
 }
 
@@ -77,8 +84,9 @@ class Bot {
         this.cfg = cfg;
         const coCap = !!cfg.capsonhan;
         const theoDuong = !!cfg.isTheoDuong;
-        this.that = new SoThep(coCap, theoDuong);
-        this.ao = cfg.ao ? new SoThep(coCap, theoDuong) : null;
+        this.maxCap = cfg.max_Cap || MAX_CAP;
+        this.that = new SoThep(coCap, theoDuong, this.maxCap);
+        this.ao = cfg.ao ? new SoThep(coCap, theoDuong, Infinity) : null;
         this.obj = {
             dieukienIsThat: cfg.dieukienIsThat || 0,
             isThat: !cfg.ao,
@@ -87,6 +95,9 @@ class Bot {
             ProfitThat: 0,
         };
         this.thongKe = { profit: 0, dinh: 0 };
+        // Chỉ đếm khi chạy THẬT: số lần leo lên từng cấp + số lần gãy
+        this.thongKeCap = { cap: {}, gay: 0 };
+        DANH_SACH_THONG_KE.push(this);
     }
 
     get so() {
@@ -113,6 +124,16 @@ class Bot {
 
         const so = lenh.laThat ? this.that : this.ao;
         const r = so.ghi(thang, delta, lenh.thep);
+
+        // Thống kê chỉ khi THẬT
+        if (lenh.laThat) {
+            if (r.capMoi > r.capsonhan) {
+                const k = this.thongKeCap.cap;
+                k[r.capMoi] = (k[r.capMoi] || 0) + 1;
+            }
+            if (r.gay) this.thongKeCap.gay++;
+        }
+
         const kq = {
             thang, delta, phi,
             amount: lenh.amount,
@@ -162,4 +183,22 @@ class Bot {
     }
 }
 
-module.exports = { Bot, SoThep, TONG_THEP, MAX_CAP };
+function inBangThongKeCap() {
+    const rows = {};
+    const capCaoNhat = Math.max(MAX_CAP, ...DANH_SACH_THONG_KE.map((b) => b.maxCap));
+
+    DANH_SACH_THONG_KE.forEach((bot) => {
+        const row = {};
+        for (let c = 2; c <= capCaoNhat; c++) {
+            // Quá max_Cap của bot thì để khoảng trắng
+            row[`Cấp ${c}`] = c > bot.maxCap ? " " : (bot.thongKeCap.cap[c] || 0);
+        }
+        row["Gãy"] = bot.thongKeCap.gay;
+        rows[bot.cfg.ten] = row;
+    });
+
+    console.clear();
+    console.table(rows);
+}
+
+module.exports = { Bot, SoThep, TONG_THEP, MAX_CAP, inBangThongKeCap };

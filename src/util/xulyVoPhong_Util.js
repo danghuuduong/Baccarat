@@ -8,36 +8,10 @@ const { showLuoiBi, hideLuoiBi, showStats } = require("../UI/UI_InGame");
 const { randomSleep, sleep } = require("./Sleep_Util");
 const { DocKetQuaXanh } = require("./DocKetQuaXanh");
 const { syncKetQuaBatch } = require("./syncStats");
-const { Bot } = require("./BotThep_Engine");
+const { Bot, inBangThongKeCap } = require("./BotThep_Engine");
 const { LayTinHieu, DemBetHienTai } = require("./Laytinhieu_Util");
 
 const round2 = (n) => Math.round(n * 100) / 100;
-
-// Thống kê theo độ dài bệt: { 4: { win, thua } }
-const thongKeBet = {};
-
-function ghiBet(soBet, thang) {
-    if (!thongKeBet[soBet]) thongKeBet[soBet] = { win: 0, thua: 0 };
-    thongKeBet[soBet][thang ? "win" : "thua"]++;
-}
-
-function inBangBet() {
-    const rows = {};
-    Object.keys(thongKeBet)
-        .sort((a, b) => thongKeBet[b].win - thongKeBet[a].win)
-        .forEach((k) => {
-            const { win, thua } = thongKeBet[k];
-            const tong = win + thua;
-            rows[`Bệt ${k}`] = {
-                win,
-                thua,
-                tong,
-                "tỉ lệ win %": tong ? Math.round((win / tong) * 100) : 0,
-            };
-        });
-    console.clear();
-    console.table(rows);
-}
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  DANH SÁCH BOT
@@ -45,20 +19,39 @@ function inBangBet() {
 // ═══════════════════════════════════════════════════════════════════════════
 const DANH_SACH_BOT = [
     // ── Thép âm ──
-    { ten: "__Thuận__", datThat: true, capsonhan: false, ao: false, thuan: true, isTheoDuong: false },
-    { ten: "0-DCA-", capsonhan: true, ao: false, thuan: true, isTheoDuong: false },
-    { ten: "1-DCA-", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: true, isTheoDuong: false },
-    { ten: "2-DCA-", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: true, isTheoDuong: false },
-    { ten: "3-DCA-", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: true, isTheoDuong: false },
-    { ten: "4-DCA-", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: true, isTheoDuong: false },
+    { ten: "Thuận", datThat: true, capsonhan: false, ao: false, thuan: true, isTheoDuong: false },
+    { ten: "0", capsonhan: true, ao: false, thuan: true, isTheoDuong: false },
+    { ten: "1", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: true, isTheoDuong: false },
+    { ten: "2", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: true, isTheoDuong: false },
+    { ten: "3", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: true, isTheoDuong: false },
+    { ten: "4", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: true, isTheoDuong: false },
+    { ten: "5", capsonhan: true, ao: true, dieukienIsThat: 6, thuan: true, isTheoDuong: false },
+
+    { ten: "0|3", capsonhan: true, ao: false, thuan: true, isTheoDuong: false, max_Cap: 3 },
+    { ten: "1|3", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: true, isTheoDuong: false, max_Cap: 3 },
+    { ten: "2|3", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: true, isTheoDuong: false, max_Cap: 3 },
+    { ten: "3|3", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: true, isTheoDuong: false, max_Cap: 3 },
+    { ten: "4|3", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: true, isTheoDuong: false, max_Cap: 3 },
+    { ten: "5|3", capsonhan: true, ao: true, dieukienIsThat: 6, thuan: true, isTheoDuong: false, max_Cap: 3 },
+
 
     // ── Thép dương ──
-    { ten: "__Ngược DCA+__*", datThat: false, capsonhan: false, ao: false, thuan: false, isTheoDuong: true },
-    { ten: "5-DCA+", capsonhan: true, ao: false, thuan: false, isTheoDuong: true },
-    { ten: "6-DCA+", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: false, isTheoDuong: true },
-    { ten: "7-DCA+", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: false, isTheoDuong: true },
-    { ten: "8-DCA+", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: false, isTheoDuong: true },
-    { ten: "9-DCA+", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: false, isTheoDuong: true },
+    { ten: "Ngược DCA+", datThat: false, capsonhan: false, ao: false, thuan: false, isTheoDuong: true },
+
+    { ten: "0-DCA+", capsonhan: true, ao: false, thuan: false, isTheoDuong: true },
+    { ten: "1-DCA+", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: false, isTheoDuong: true },
+    { ten: "2-DCA+", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: false, isTheoDuong: true },
+    { ten: "3-DCA+", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: false, isTheoDuong: true },
+    { ten: "4-DCA+", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: false, isTheoDuong: true },
+    { ten: "5-DCA+", capsonhan: true, ao: true, dieukienIsThat: 6, thuan: false, isTheoDuong: true },
+
+
+    { ten: "0-DCA+|3", capsonhan: true, ao: false, thuan: false, isTheoDuong: true, max_Cap: 3 },
+    { ten: "1-DCA+|3", capsonhan: true, ao: true, dieukienIsThat: 2, thuan: false, isTheoDuong: true, max_Cap: 3 },
+    { ten: "2-DCA+|3", capsonhan: true, ao: true, dieukienIsThat: 3, thuan: false, isTheoDuong: true, max_Cap: 3 },
+    { ten: "3-DCA+|3", capsonhan: true, ao: true, dieukienIsThat: 4, thuan: false, isTheoDuong: true, max_Cap: 3 },
+    { ten: "4-DCA+|3", capsonhan: true, ao: true, dieukienIsThat: 5, thuan: false, isTheoDuong: true, max_Cap: 3 },
+    { ten: "5-DCA+|3", capsonhan: true, ao: true, dieukienIsThat: 6, thuan: false, isTheoDuong: true, max_Cap: 3 },
 ];
 
 const bots = DANH_SACH_BOT.map((cfg) => new Bot(cfg));
@@ -360,6 +353,7 @@ async function vongLapDatCuoc(page, roomType) {
                 const r = bot.xuLy(lenh, ketQuaEp);
                 items.push(toItem(bot, r));
             }
+            inBangThongKeCap();
             syncKetQuaBatch(items).catch(() => { });
             if (benRong) setting.set("profit", round2(setting.get("profit") - tienChip));
             capNhatStats();
@@ -388,9 +382,6 @@ async function vongLapDatCuoc(page, roomType) {
             continue;
         }
 
-        ghiBet(soBet, ketQua === tin.con);
-        inBangBet();
-
         showThongBao(page, `${ketQua === "B" ? "Kết Quả -> ĐỎ" : "Kết Quả -> XANH "}`, 8000, ketQua === "B" ? "#fb2424ff" : "#018cffff");
 
         // Mọi bot xử lý kết quả, bot THẬT gom vào 1 batch
@@ -399,6 +390,7 @@ async function vongLapDatCuoc(page, roomType) {
             const r = bot.xuLy(lenh, ketQua);
             if (lenh.laThat) items.push(toItem(bot, r));
         }
+        inBangThongKeCap();
         syncKetQuaBatch(items).catch(() => { });
 
         const capNhat = {};
