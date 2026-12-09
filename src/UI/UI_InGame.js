@@ -249,7 +249,7 @@ function showStats(page, stats) {
                     <input id="input-so-chuoi-dat" type="number" min="0" max="10" value="${s.soChuoiDat ?? 2}" />
                 </div>
                 <div class="s-row" style="margin-top: 2px;">
-                    <span class="s-label">Số tiền Ngầm:</span>
+                    <span class="s-label">Chờlỗ:</span>
                     <input id="input-so-tien-ngam" class="wide" type="number" min="0" value="${s.soTienNgam ?? 0}" />
                 </div>
                 <div class="s-row" style="margin-top: 2px;">
