@@ -60,6 +60,26 @@ async function ExposeFC_Main(page) {
             }
         }
     });
+
+    await page.exposeFunction("FC_CapNhatSoTienNgam", async (val) => {
+        const num = parseFloat(val);
+        if (!isNaN(num) && num >= 0) {
+            if (setting.get("soTienNgam") !== num) {
+                setting.set("soTienNgam", num);
+                console.log(`[Config] Cập nhật soTienNgam = ${num}`);
+            }
+        }
+    });
+
+    await page.exposeFunction("FC_CapNhatTarget", async (val) => {
+        const num = parseFloat(val);
+        if (!isNaN(num) && num >= 0) {
+            if (setting.get("target") !== num) {
+                setting.set("target", num);
+                console.log(`[Config] Cập nhật target = ${num}`);
+            }
+        }
+    });
     const xuLyReloadThongKe = async () => {
         try {
             const currentAccount = setting.get("currentAccount");

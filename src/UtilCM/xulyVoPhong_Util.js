@@ -13,6 +13,35 @@ const { syncKetQua } = require("./syncStats");
 const SO_TIEN_UOC_LIST = [20, 60, 180];
 const MOC = SO_TIEN_UOC_LIST.reduce((a, b) => a + b, 0); // 180
 
+// ── Chế độ chạy ngầm / Target ────────────────────────────────────────────────
+let isKichHoatThat = false; // true = tính tiền thật & gọi syncKetQua | false = chạy ngầm (chỉ tính local)
+let laiLoNgamLocal = 0;     // Tổng lãi/lỗ tích lũy khi đang chạy ngầm (để so với soTienNgam)
+let laiLoThatLocal = 0;     // Tổng lãi/lỗ tích lũy từ lúc bật true (để so với target)
+
+function capNhatNgamKhiKetQua(delta) {
+    const soTienNgam = Number(setting.get("soTienNgam")) || 0;
+    const target = Number(setting.get("target")) || 0;
+
+    if (!isKichHoatThat) {
+        laiLoNgamLocal = Math.round((laiLoNgamLocal + delta) * 100) / 100;
+        if (laiLoNgamLocal >= soTienNgam) {
+            isKichHoatThat = true;
+            laiLoNgamLocal = 0;
+            laiLoThatLocal = 0;
+            console.log(`[Ngầm -> Thật] Đủ ngưỡng >= ${soTienNgam}K, kích hoạt tính thật từ lệnh sau!`);
+        }
+        return false; // Ván này chạy ngầm
+    }
+
+    laiLoThatLocal = Math.round((laiLoThatLocal + delta) * 100) / 100;
+    if (target > 0 && laiLoThatLocal >= target) {
+        isKichHoatThat = false;
+        laiLoNgamLocal = 0;
+        laiLoThatLocal = 0;
+    }
+    return true; // Ván này tính thật
+}
+
 function capNhatMoc(delta) {
     if (typeof delta !== "number" || isNaN(delta)) return;
 
@@ -298,13 +327,24 @@ async function vongLapDatCuoc(page, roomType, tab = setting.get("tabHienTai") ||
         await click(coords.buttonXacNhan);
 
         // ── 5. Lưu trạng thái + showThongBao (giữ tới khi có kết quả) ──────
-        setting.set({
+        const soTienNgam = Number(setting.get("soTienNgam")) || 0;
+        if (!isKichHoatThat && soTienNgam <= 0) {
+            isKichHoatThat = true;
+        }
+        const patchDat = {
             isDatCuocXong: true,
             sotienuocHienTai: sotienuoc,
             bendat: tinHieu.tinhieu,
-            soVonBanDau: setting.get("soVonBanDau") - sotienuoc,
-        });
+        };
+        if (isKichHoatThat) {
+            patchDat.soVonBanDau = setting.get("soVonBanDau") - sotienuoc;
+        }
+        setting.set(patchDat);
         capNhatStats();
+        if (!isKichHoatThat) {
+            showThongBao(page, `Đang ngầm tiền | ${laiLoNgamLocal}`, 5000, "#f59e0b");
+        }
+
         showThongBao(page, `Đặt ${tenBen} ${sotienuoc}K - Thếp ${tinHieu.thep}`, 999999, tenBen === "Xanh" ? "#247afbff" : "#e42727ff");
 
         // ── 6. Chờ 15s rồi tìm kết quả bằng LED vàng (30s) ─────────────────
@@ -324,16 +364,19 @@ async function vongLapDatCuoc(page, roomType, tab = setting.get("tabHienTai") ||
         // ── 7. Không ra kết quả → coi như thua, thoát phòng ────────────────
         if (!ketQua) {
             showThongBao(page, "Lỗi khi check kết quả", 5000, "#fb2424ff");
-            setting.set("solenhthua", setting.get("solenhthua") + 1);
-            if (tab === 1) {
-                setting.set("solenhthua_Red", setting.get("solenhthua_Red") + 1);
-            } else if (tab === 2) {
-                setting.set("solenhthua_Xanh", setting.get("solenhthua_Xanh") + 1);
+            if (isKichHoatThat) {
+                setting.set("solenhthua", setting.get("solenhthua") + 1);
+                if (tab === 1) {
+                    setting.set("solenhthua_Red", setting.get("solenhthua_Red") + 1);
+                } else if (tab === 2) {
+                    setting.set("solenhthua_Xanh", setting.get("solenhthua_Xanh") + 1);
+                }
+                setting.set("profit", setting.get("profit") - sotienuoc);
+                syncKetQua("thua", -sotienuoc);
+                capNhatMoc(-sotienuoc);
+                capNhatStats();
             }
-            setting.set("profit", setting.get("profit") - sotienuoc);
-            syncKetQua("thua", -sotienuoc);
-            capNhatMoc(-sotienuoc);
-            capNhatStats();
+            capNhatNgamKhiKetQua(-sotienuoc);
             await outPhong(page, "OutPhong -> Không đọc được kết quả - coi như thua");
             return;
         }
@@ -348,8 +391,10 @@ async function vongLapDatCuoc(page, roomType, tab = setting.get("tabHienTai") ||
 
         if (ketQua === "T") {
             // Hòa → hoàn lại tiền (không tính mốc)
-            setting.set("soVonBanDau", setting.get("soVonBanDau") + sotienuoc);
-            capNhatStats();
+            if (isKichHoatThat) {
+                setting.set("soVonBanDau", setting.get("soVonBanDau") + sotienuoc);
+                capNhatStats();
+            }
             showThongBao(page, `🤝 HÒA | Vốn: ${setting.get("soVonBanDau")}K`, 8000, "#36ca0dff");
 
             if (tinHieu.thep === 3) {
@@ -367,52 +412,58 @@ async function vongLapDatCuoc(page, roomType, tab = setting.get("tabHienTai") ||
         showThongBao(page, `${ketQua === "B" ? "Kết Quả -> ĐỎ" : "Kết Quả -> XANH "}`, 8000, ketQua === "B" ? "#fb2424ff" : "#018cffff");
 
         if (ketQuaMau === bendat) {
-
-            if (bendat === "red") {
-                setting.set("solenhwin_Red", setting.get("solenhwin_Red") + 1);
-            } else {
-                setting.set("solenhWin_Xanh", setting.get("solenhWin_Xanh") + 1);
-            }
-
-            if ([1, 2, 3].includes(tinHieu.thep)) {
-                const keyThep = `thep${tinHieu.thep}_win`;
-                setting.set(keyThep, setting.get(keyThep) + 1);
-            }
             // ── Thắng ──────────────────────────────────────────────────────
             // Đỏ thắng chịu phí 5%, xanh ăn đủ
             const lai = bendat === "red"
                 ? Math.round(sotienuoc * 0.95 * 100) / 100
                 : sotienuoc;
 
-            const vonSau = Math.round((setting.get("soVonBanDau") + sotienuoc + lai) * 100) / 100;
-            setting.set("soVonBanDau", vonSau);
-            setting.set("profit", Math.round((setting.get("profit") + lai) * 100) / 100);
-            setting.set("solenhwin", setting.get("solenhwin") + 1);
-            syncKetQua("win", lai);
+            if (isKichHoatThat) {
+                if (bendat === "red") {
+                    setting.set("solenhwin_Red", setting.get("solenhwin_Red") + 1);
+                } else {
+                    setting.set("solenhWin_Xanh", setting.get("solenhWin_Xanh") + 1);
+                }
 
-            capNhatMoc(lai);
-            capNhatStats();
+                if ([1, 2, 3].includes(tinHieu.thep)) {
+                    const keyThep = `thep${tinHieu.thep}_win`;
+                    setting.set(keyThep, setting.get(keyThep) + 1);
+                }
+
+                const vonSau = Math.round((setting.get("soVonBanDau") + sotienuoc + lai) * 100) / 100;
+                setting.set("soVonBanDau", vonSau);
+                setting.set("profit", Math.round((setting.get("profit") + lai) * 100) / 100);
+                setting.set("solenhwin", setting.get("solenhwin") + 1);
+                syncKetQua("win", lai);
+
+                capNhatMoc(lai);
+                capNhatStats();
+            }
+            capNhatNgamKhiKetQua(lai);
             await outPhong(page, `✅ Chuồn thôi- Ăn +${lai}K`, "#00fd59ff");
             return;
 
         } else {
             // ── Thua ───────────────────────────────────────────────────────
-            setting.set("solenhthua", setting.get("solenhthua") + 1);
+            if (isKichHoatThat) {
+                setting.set("solenhthua", setting.get("solenhthua") + 1);
 
-            if (bendat === "red") {
-                setting.set("solenhthua_Red", setting.get("solenhthua_Red") + 1);
-            } else {
-                setting.set("solenhthua_Xanh", setting.get("solenhthua_Xanh") + 1);
-            }
-            if ([1, 2, 3].includes(tinHieu.thep)) {
-                const keyThep = `thep${tinHieu.thep}_thua`;
-                setting.set(keyThep, setting.get(keyThep) + 1);
-            }
+                if (bendat === "red") {
+                    setting.set("solenhthua_Red", setting.get("solenhthua_Red") + 1);
+                } else {
+                    setting.set("solenhthua_Xanh", setting.get("solenhthua_Xanh") + 1);
+                }
+                if ([1, 2, 3].includes(tinHieu.thep)) {
+                    const keyThep = `thep${tinHieu.thep}_thua`;
+                    setting.set(keyThep, setting.get(keyThep) + 1);
+                }
 
-            setting.set("profit", setting.get("profit") - sotienuoc);
-            syncKetQua("thua", -sotienuoc);
-            capNhatMoc(-sotienuoc);
-            capNhatStats();
+                setting.set("profit", setting.get("profit") - sotienuoc);
+                syncKetQua("thua", -sotienuoc);
+                capNhatMoc(-sotienuoc);
+                capNhatStats();
+            }
+            capNhatNgamKhiKetQua(-sotienuoc);
 
             if (tinHieu.thep === 3) {
                 await outPhong(page, `❌Biến thôi -> THUA -${sotienuoc}K - Thếp 3 - Nhà cái bóp Dí rồi `, "#fb2424ff");

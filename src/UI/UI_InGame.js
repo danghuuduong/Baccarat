@@ -248,8 +248,18 @@ function showStats(page, stats) {
                     <span class="s-label">Ngầm:</span>
                     <input id="input-so-chuoi-dat" type="number" min="0" max="10" value="${s.soChuoiDat ?? 2}" />
                 </div>
+                <div class="s-row" style="margin-top: 2px;">
+                    <span class="s-label">Số tiền Ngầm:</span>
+                    <input id="input-so-tien-ngam" class="wide" type="number" min="0" value="${s.soTienNgam ?? 0}" />
+                </div>
+                <div class="s-row" style="margin-top: 2px;">
+                    <span class="s-label">Target:</span>
+                    <input id="input-target" class="wide" type="number" min="0" value="${s.target ?? 0}" />
+                </div>
             `;
             panel.appendChild(inputRow);
+            ganInput(inputRow.querySelector("#input-so-tien-ngam"), "FC_CapNhatSoTienNgam", () => s.soTienNgam ?? 0);
+            ganInput(inputRow.querySelector("#input-target"), "FC_CapNhatTarget", () => s.target ?? 0);
 
             const inputEl = inputRow.querySelector("#input-so-chuoi-dat");
             if (inputEl) {
@@ -298,6 +308,8 @@ function showStats(page, stats) {
             capNhatInput("input-von", s.soVonBanDau);
             capNhatInput("input-max", s.SoTienLonNhatTungSoHuu);
             capNhatInput("input-so-chuoi-dat", s.soChuoiDat);
+            capNhatInput("input-so-tien-ngam", s.soTienNgam);
+            capNhatInput("input-target", s.target);
         }
 
         // Bấm chuột ra ngoài input thì nhả focus (áp dụng cho cả 3 input)
@@ -318,18 +330,13 @@ function showStats(page, stats) {
 
         // Tổn (TonThat_Max)
         const tonEl = document.getElementById("ui-ton-that");
+
         if (tonEl) tonEl.textContent = s.TonThat_Max || 0;
 
         // 5 dòng tỉ số
         const vs = s.VSTISO || 0;
         extraInfo.innerHTML = `
             <div style="margin-top:4px;border-top:1px solid rgba(0,0,0,0.08);padding-top:3px">
-                <div><span class="s-label">Dương: </span><span class="s-win">${s.tiSoDuong || 0}</span></div>
-                <div><span class="s-label">Âm: </span><span class="s-lose">${s.tiSoAm || 0}</span></div>
-                <div><span class="s-label">VS: </span><span class="${vs >= 0 ? "s-win" : "s-lose"}">${vs > 0 ? "+" : ""}${vs}</span></div>
-                <div><span class="s-label">VS Âm Max: </span><span class="s-lose">${s.VSTISO_Am_Max || 0}</span></div>
-                <div><span class="s-label">VS Dương Max: </span><span class="s-win">${s.VSTISO_Duong_Max || 0}</span></div>
-
                 <div><span class="s-label">Đỏ</span><span class="s-win">${s.solenhwin_Red || 0} / ${s.solenhthua_Red}</span></div>
                 <div><span class="s-label">Xanh</span><span class="s-win">${s.solenhWin_Xanh || 0} / ${s.solenhthua_Xanh}</span></div>
                 <div><span class="s-label">thếp 1</span><span class="s-win">${s.thep1_win || 0} / ${s.thep1_thua}</span></div>
